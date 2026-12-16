@@ -469,7 +469,7 @@ class FlatLightUI : JFrame() {
                 return this
             }
         }
-        columnModel.getColumn(2).apply { cellRenderer = NumberRenderer(true); preferredWidth = 70; maxWidth = 90 }
+        columnModel.getColumn(2).apply { cellRenderer = NumberRenderer(true); preferredWidth = 100; maxWidth = 110 }
     }
 
     private val previewPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill]", "[][]6[grow, fill]")).apply { // NON-NLS
@@ -734,8 +734,8 @@ class FlatLightUI : JFrame() {
         cleanButton.isEnabled = selectedFiles > 0
         cleanButton.text = when {
             selectedFiles == 0 -> i18nString("clean.none")
-            toTrash -> i18nString("clean.trash").format("%,d".format(selectedFiles), selectedSize)
-            else -> i18nString("clean.delete").format("%,d".format(selectedFiles), selectedSize)
+            toTrash -> i18nCount("clean.trash", selectedFiles).format("%,d".format(selectedFiles), selectedSize)
+            else -> i18nCount("clean.delete", selectedFiles).format("%,d".format(selectedFiles), selectedSize)
         }
         cleanButton.icon = FontIcon.of(if (toTrash) FontAwesomeSolid.TRASH_ALT else FontAwesomeSolid.TIMES_CIRCLE, 15, Color.WHITE)
         cleanButton.putClientProperty(
@@ -806,7 +806,7 @@ class FlatLightUI : JFrame() {
             previewSubtitle.text = i18nString("preview.empty")
         } else {
             previewTitle.text = row.rule.suffix
-            val count = i18nString("preview.count").format(RuleModel.included(row).size, row.files.size)
+            val count = i18nCount("preview.count", RuleModel.included(row).size).format(RuleModel.included(row).size, row.files.size)
             val condition = row.rule.source?.let { i18nString("rule.requiresSource").format(it) }
             previewSubtitle.text = if (condition == null) count else "<html>$count<br>$condition</html>" // NON-NLS
         }
@@ -827,7 +827,7 @@ class FlatLightUI : JFrame() {
 
         val choice = JOptionPane.showConfirmDialog(
             this,
-            i18nString(if (toTrash) "confirm.trash" else "confirm.delete").format("%,d".format(count), size),
+            i18nCount(if (toTrash) "confirm.trash" else "confirm.delete", count).format("%,d".format(count), size),
             i18nString("app.name"),
             JOptionPane.YES_NO_OPTION,
             if (toTrash) JOptionPane.QUESTION_MESSAGE else JOptionPane.WARNING_MESSAGE
@@ -877,8 +877,8 @@ class FlatLightUI : JFrame() {
     }
 
     private fun showResult(result: DeletionJob.Result) {
-        val parts = mutableListOf(i18nString(if (result.toTrash) "result.trash" else "result.deleted").format(result.removed))
-        if (result.failed > 0) parts += i18nString("result.failed").format(result.failed)
+        val parts = mutableListOf(i18nCount(if (result.toTrash) "result.trash" else "result.deleted", result.removed).format(result.removed))
+        if (result.failed > 0) parts += i18nCount("result.failed", result.failed).format(result.failed)
         if (result.stopped) parts += i18nString("result.stopped")
 
         val ok = result.failed == 0 && !result.stopped

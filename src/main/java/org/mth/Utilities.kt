@@ -51,7 +51,7 @@ fun execute(runnable: Runnable) {
 @Suppress("HardCodedStringLiteral", "KotlinConstantConditions")
 fun Long.getFormattedSize(): String {
     if (this < 1024)
-        return "$this bytes"
+        return org.mth.cleaner.ApplicationContext.i18nString("size.bytes").format(this)
 
     var size = this / 1024.0
     for (unit in arrayOf("KB", "MB", "GB")) {
@@ -59,7 +59,7 @@ fun Long.getFormattedSize(): String {
             return if (size < 10) "%.1f %s".format(size, unit) else "%.0f %s".format(size, unit)
         size /= 1024
     }
-    return "$this bytes"
+    return org.mth.cleaner.ApplicationContext.i18nString("size.bytes").format(this)
 }
 
 @Suppress("HardCodedStringLiteral")

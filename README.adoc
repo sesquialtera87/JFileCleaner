@@ -34,7 +34,7 @@ patterns=*.aux, *.log, *.toc, \
 * `patterns` (required): comma separated, each one `*` followed by a suffix
 * `source` (optional): a file matches only if a file with the same base name and this extension is next to it, e.g. `main.aux` only if `main.tex` exists
 * `preselect` (optional, default `true`): select the matching rules right after a scan
-* `name` (optional, default: the file name): the name shown in the application
+* `name` (optional, default: the file name): the name shown in the application; `name_it`, `name_de`, … give it in other languages
 
 The buttons next to the profile list open the profile folder and reload the profiles. A file with errors is skipped and reported by a warning icon.
 

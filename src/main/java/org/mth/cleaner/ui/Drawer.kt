@@ -100,7 +100,7 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         }
 
         val versionLabel = JLabel().apply {
-            text = "<html>%s<br/>version %s".format(i18nString("app.name"), i18nString("app.version")) // NON-NLS
+            text = "<html>%s<br/>%s".format(i18nString("app.name"), i18nString("app.versionLabel").format(i18nString("app.version"))) // NON-NLS
             font = UIManager.getFont("medium.font")
             horizontalAlignment = SwingConstants.CENTER
             border = EmptyBorder(0, 0, 15, 0)

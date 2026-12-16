@@ -213,9 +213,9 @@ class HistoryPanel : Drawer.Scene() {
                 }
             }
         }
-        columnModel.getColumn(2).preferredWidth = 150
+        columnModel.getColumn(2).preferredWidth = 130
         columnModel.getColumn(3).apply { cellRenderer = NumberRenderer(false); preferredWidth = 60 }
-        columnModel.getColumn(4).apply { cellRenderer = NumberRenderer(true); preferredWidth = 80 }
+        columnModel.getColumn(4).apply { cellRenderer = NumberRenderer(true); preferredWidth = 110 }
         columnModel.getColumn(5).apply {
             cellRenderer = ModeRenderer()
             maxWidth = 60
@@ -254,7 +254,7 @@ class HistoryPanel : Drawer.Scene() {
                 return this
             }
         }
-        columnModel.getColumn(1).apply { cellRenderer = NumberRenderer(true); preferredWidth = 70; maxWidth = 90 }
+        columnModel.getColumn(1).apply { cellRenderer = NumberRenderer(true); preferredWidth = 100; maxWidth = 110 }
     }
 
     private val detailTitle = JLabel().apply {
@@ -392,7 +392,7 @@ class HistoryPanel : Drawer.Scene() {
         } else {
             detailTitle.text = session.folder?.name ?: i18nString("preview.title")
             detailTitle.toolTipText = session.folder?.toString()
-            detailSubtitle.text = i18nString(if (session.trashed) "history.detail.trash" else "history.detail.deleted")
+            detailSubtitle.text = i18nCount(if (session.trashed) "history.detail.trash" else "history.detail.deleted", session.records.size)
                 .format(session.records.size, SessionModel.formatDate(session.timestamp))
         }
     }

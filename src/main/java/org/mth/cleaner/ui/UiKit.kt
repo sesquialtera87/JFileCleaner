@@ -54,6 +54,12 @@ fun uiFont(key: String): Font = FlatUIUtils.nonUIResource(UIManager.getFont(key)
 fun uiColor(key: String): Color = FlatUIUtils.nonUIResource(UIManager.getColor(key))
 
 /**
+ * A text that depends on a count: the `<key>.one` variant when [count] is 1, if the bundle has it
+ */
+fun i18nCount(key: String, count: Int): String =
+    org.mth.cleaner.ApplicationContext.i18nString(if (count == 1 && org.mth.cleaner.ApplicationContext.getBundle().containsKey("$key.one")) "$key.one" else key)
+
+/**
  * A flat toolbar button showing only an icon
  */
 fun iconButton(icon: Ikon, tooltip: String, action: () -> Unit) = JButton().apply {

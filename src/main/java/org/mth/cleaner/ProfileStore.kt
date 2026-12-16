@@ -45,7 +45,8 @@ import kotlin.io.path.nameWithoutExtension
  *
  * - `patterns` (required): comma separated, each one `*` followed by a suffix, e.g. `*.aux` or `*-blx.bib`
  * - `source` (optional): extension of the file that must exist next to a match, with the same base name
- * - `name` (optional, default: the file name) and `preselect` (optional, default `true`)
+ * - `name` (optional, default: the file name), also translated as `name_<language>`, e.g. `name_it`
+ * - `preselect` (optional, default `true`)
  *
  * The built-in profiles listed in `profiles/profiles.list` are copied into [folder] when missing.
  * A file with errors is skipped; the errors are collected in [errors].
@@ -118,36 +119,41 @@ object ProfileStore {
 
     private class ProfileException(message: String) : Exception(message)
 
+    private fun message(key: String, vararg args: Any): String = ApplicationContext.i18nString("profile.error.$key").format(*args)
+
     @Suppress("HardCodedStringLiteral")
     private fun parse(file: Path): RuleProfile {
         val properties = Properties()
         Files.newBufferedReader(file, UTF_8).use { properties.load(it) }
 
         val id = file.nameWithoutExtension
-        if (id == AllExtensions.id) throw ProfileException("the name '$id' is reserved")
+        if (id == AllExtensions.id) throw ProfileException(message("reserved", id))
 
         val source = properties.getProperty("source")?.trim()?.removePrefix(".")?.ifEmpty { null }
-        if (source != null && source.any { it in "*?/\\ ," }) throw ProfileException("invalid source '$source'")
+        if (source != null && source.any { it in "*?/\\ ," }) throw ProfileException(message("source", source))
 
         val preselect = when (properties.getProperty("preselect")?.trim()?.lowercase()) {
             null, "", "true" -> true
             "false" -> false
-            else -> throw ProfileException("preselect must be true or false")
+            else -> throw ProfileException(message("preselect"))
         }
 
         val patterns = properties.getProperty("patterns")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-        if (patterns.isEmpty()) throw ProfileException("no patterns")
+        if (patterns.isEmpty()) throw ProfileException(message("noPatterns"))
 
         val rules = patterns.map { pattern ->
             val suffix = pattern.removePrefix("*")
             if (!pattern.startsWith("*") || suffix.isEmpty() || suffix.any { it in "*?/\\" })
-                throw ProfileException("invalid pattern '$pattern', expected * followed by a suffix, e.g. *.aux")
+                throw ProfileException(message("pattern", pattern))
             if (source != null && suffix.equals(".$source", ignoreCase = true))
-                throw ProfileException("pattern '$pattern' would match the source files themselves")
+                throw ProfileException(message("matchesSource", pattern))
             Rule(suffix.lowercase(), source)
         }.distinct()
 
-        val name = properties.getProperty("name")?.trim()?.ifEmpty { null } ?: id
+        // a translated name, e.g. name_it, wins over the plain one
+        val name = sequenceOf("name_${Locale.getDefault().language}", "name")
+            .mapNotNull { properties.getProperty(it)?.trim()?.ifEmpty { null } }
+            .firstOrNull() ?: id
         return RuleProfile(id, name, rules, preselect)
     }
 }
