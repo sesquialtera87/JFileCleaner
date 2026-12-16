@@ -46,8 +46,6 @@ import org.tinylog.Logger
 import java.awt.*
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.beans.PropertyChangeEvent
-import java.beans.PropertyChangeListener
 import java.io.File
 import java.io.IOException
 import java.nio.file.*
@@ -73,7 +71,7 @@ private fun uiFont(key: String): Font = FlatUIUtils.nonUIResource(UIManager.getF
 private fun uiColor(key: String): Color = FlatUIUtils.nonUIResource(UIManager.getColor(key))
 
 @Suppress("JavaIoSerializableObjectMustHaveReadResolve")
-class FlatLightUI : JFrame(), PropertyChangeListener {
+class FlatLightUI : JFrame() {
 
     private class RuleRow(val rule: Rule, val files: List<FileEntry>, var selected: Boolean)
 
@@ -573,22 +571,33 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         add(messageLabel, "message") // NON-NLS
     }
 
-    private val tableCard = Card(MigLayout("insets 12 4 4 4, fill", "[][grow][][]", "[][grow, fill]")).apply { // NON-NLS
-        add(JLabel(i18nString("cleaner.profileLabel")).apply {
-            font = uiFont("h3.font")
-            foreground = uiColor("grayForeground")
-        }, "gapx 12, split 5") // NON-NLS
-        add(profileBox, "gapx 10") // NON-NLS
-        add(openProfilesButton, "gapx 4") // NON-NLS
-        add(reloadProfilesButton, "gapx 0") // NON-NLS
-        add(profileWarning, "gapx 4, hidemode 3") // NON-NLS
-        add(JLabel(), "growx") // NON-NLS
-        add(JLabel(i18nString("recursionOption.text")))
-        add(recursionToggleButton, "gapx 6 12, wrap") // NON-NLS
-        add(tableBody, "span, grow, gapy 8") // NON-NLS
+    private val tableCard = Card(MigLayout("insets 12 4 4 4, fill", "[grow, fill]", "[][grow, fill]")).apply { // NON-NLS
+        JPanel(MigLayout("insets 0 12 0 12, fill", "[]10[]4[]0[]4[][grow][]6[]", "[center]")).apply { // NON-NLS
+            isOpaque = false
+            add(JLabel(i18nString("cleaner.profileLabel")).apply {
+                font = uiFont("h3.font")
+                foreground = uiColor("grayForeground")
+            })
+            add(profileBox)
+            add(openProfilesButton)
+            add(reloadProfilesButton)
+            add(profileWarning, "hidemode 2") // NON-NLS
+            add(JLabel(), "growx") // NON-NLS
+            add(JLabel(i18nString("recursionOption.text")))
+            add(recursionToggleButton)
+        }.let { add(it, "growx, wrap") } // NON-NLS
+        add(tableBody, "grow, gapy 8") // NON-NLS
     }
 
-    private val actionCard = Card(MigLayout("insets 10 16 10 10, fill", "[][grow][]", "[center]")).apply { // NON-NLS
+    private val resultLabel = JLabel().apply {
+        iconTextGap = 8
+    }
+
+    /** Hides the result of the last clean after a few seconds */
+    private val resultTimer = javax.swing.Timer(8000) { resultLabel.text = null; resultLabel.icon = null }.apply { isRepeats = false }
+
+    private val idlePanel = JPanel(MigLayout("insets 10 16 10 10, fill", "[][][grow, right][]", "[center]")).apply { // NON-NLS
+        isOpaque = false
         add(trashToggleButton)
 
         JPanel().apply {
@@ -601,7 +610,46 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
             add(trashHintLabel)
         }.let { add(it, "gapx 10") } // NON-NLS
 
+        add(resultLabel, "gapx 16 16") // NON-NLS
         add(cleanButton, "h 40!") // NON-NLS
+    }
+
+    private val progressLabel = JLabel().apply {
+        font = uiFont("semibold.font")
+        foreground = uiColor("grayForeground")
+    }
+
+    private val progressFileLabel = JLabel().apply {
+        font = uiFont("small.font")
+    }
+
+    private val progressBar = JProgressBar().apply {
+        putClientProperty(FlatClientProperties.STYLE, "arc: 999; foreground: \$primaryColor; background: \$Bar.trackColor")
+    }
+
+    private val stopButton = JButton(i18nString("progress.stop")).apply {
+        font = uiFont("h4.font")
+        putClientProperty("JComponent.roundRect", true)
+        addActionListener {
+            currentJob?.stop()
+            isEnabled = false
+        }
+    }
+
+    private var currentJob: DeletionJob? = null
+
+    private val runningPanel = JPanel(MigLayout("insets 10 20 10 10, fill", "[grow, fill]24[]", "[]6[]4[]")).apply { // NON-NLS
+        isOpaque = false
+        add(progressLabel)
+        add(stopButton, "span 1 3, h 40!, wrap") // NON-NLS
+        add(progressBar, "h 8!, wrap") // NON-NLS
+        add(progressFileLabel)
+    }
+
+    private val actionCard = Card(CardLayout()).apply {
+        border = EmptyBorder(0, 0, 0, 0)
+        add(idlePanel, "idle") // NON-NLS
+        add(runningPanel, "running") // NON-NLS
     }
 
     private val mainScene = object : Drawer.Scene() {
@@ -657,7 +705,6 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
     }
 
     init {
-        addPropertyChangeListener(this)
         RuleModel.addTableModelListener { refreshSummary() }
 
         add(scenePanel, BorderLayout.CENTER)
@@ -841,14 +888,59 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         if (choice != JOptionPane.YES_OPTION)
             return
 
-        val dialog = ProgressPopup()
-        val job = DeletionJob(currentDirectory, files.map { it.path.toFile() }, toTrash, dialog)
+        val root = currentDirectory.toPath()
 
-        SwingUtilities.invokeLater {
-            dialog.addJob(job)
-            dialog.setLocationRelativeTo(this)
-            dialog.isVisible = true
-        }
+        resultTimer.stop()
+        resultLabel.text = null
+        resultLabel.icon = null
+        progressBar.maximum = count
+        progressBar.value = 0
+        progressLabel.text = i18nString("progress.title").format(0, count)
+        progressFileLabel.text = " "
+        stopButton.isEnabled = true
+        setBusy(true)
+
+        currentJob = DeletionJob(
+            files.map { it.path.toFile() },
+            toTrash,
+            onProgress = { done, total, current ->
+                progressBar.value = done
+                progressLabel.text = i18nString("progress.title").format(done, total)
+                progressFileLabel.text = runCatching { root.relativize(current.toPath()).toString() }.getOrDefault(current.name)
+            },
+            onFinished = { result ->
+                currentJob = null
+                setBusy(false)
+                showResult(result)
+                scan()
+            }
+        ).also { it.execute() }
+    }
+
+    /**
+     * While a clean runs, the controls that would change what is being removed are disabled
+     */
+    private fun setBusy(busy: Boolean) {
+        (actionCard.layout as CardLayout).show(actionCard, if (busy) "running" else "idle") // NON-NLS
+        listOf<JComponent>(
+            directoryField, browseButton, profileBox, openProfilesButton, reloadProfilesButton,
+            recursionToggleButton, table, previewTable
+        ).forEach { it.isEnabled = !busy }
+    }
+
+    private fun showResult(result: DeletionJob.Result) {
+        val parts = mutableListOf(i18nString(if (result.toTrash) "result.trash" else "result.deleted").format(result.removed))
+        if (result.failed > 0) parts += i18nString("result.failed").format(result.failed)
+        if (result.stopped) parts += i18nString("result.stopped")
+
+        val ok = result.failed == 0 && !result.stopped
+        resultLabel.text = parts.joinToString(" \u00b7 ")
+        resultLabel.foreground = uiColor(if (ok) "tile.green" else "tile.orange")
+        resultLabel.icon = FontIcon.of(
+            if (ok) FontAwesomeSolid.CHECK_CIRCLE else FontAwesomeSolid.EXCLAMATION_TRIANGLE, 15,
+            UIManager.getColor(if (ok) "tile.green" else "tile.orange")
+        )
+        resultTimer.restart()
     }
 
     private fun browseDirectory() {
@@ -888,11 +980,6 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         }
     }
 
-    override fun propertyChange(evt: PropertyChangeEvent) {
-        if (evt.propertyName == "job-done") {
-            scan()
-        }
-    }
 
     companion object {
 

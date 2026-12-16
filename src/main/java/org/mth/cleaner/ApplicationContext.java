@@ -175,9 +175,6 @@ public class ApplicationContext {
         return ApplicationContext.class.getResourceAsStream(resource);
     }
 
-    public static void fire(@NonNls String event, char newValue, char oldValue) {
-        FRAME.firePropertyChange(event, oldValue, newValue);
-    }
 
     public static void main(String[] args) {
         //        UtilitiesKt.createRandomFiles(5, Path.of("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\file_test"), 1);
