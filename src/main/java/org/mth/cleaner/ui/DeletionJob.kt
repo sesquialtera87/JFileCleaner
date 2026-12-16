@@ -34,15 +34,16 @@ import java.awt.Desktop
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.LinkOption
 import java.time.Instant
 import javax.swing.SwingWorker
 
+/**
+ * Removes exactly the given [files]: the ones shown in the preview, nothing is matched again here.
+ */
 class DeletionJob(
     private val directory: File,
-    private val extensions: Set<String>,
+    private val files: List<File>,
     private val toTrash: Boolean,
-    private val recursive: Boolean,
     private val dialog: ProgressPopup,
 ) :
     SwingWorker<Unit, Void>() {
@@ -53,7 +54,20 @@ class DeletionJob(
     override fun doInBackground() {
         Logger.debug { "doInBackground" }
 
-        recursiveDeletion(directory)
+        for (file in files) {
+            if (isCancelled) {
+                Logger.info { "Task canceled" } // NON-NLS
+                break
+            }
+
+            // never follow a link that replaced the file after the scan
+            if (Files.isSymbolicLink(file.toPath()) || !file.isFile) {
+                Logger.warn { "Skipped, no longer a regular file: $file" } // NON-NLS
+                continue
+            }
+
+            remove(file)
+        }
 
         message(i18nString("job.deletionCompleted").format(info.size))
         Thread.sleep(1400)
@@ -71,88 +85,22 @@ class DeletionJob(
 
     private fun message(text: String) = org.mth.execute { dialog.message(text) }
 
-    private fun recursiveDeletion(path: File) {
-        val fileCollection = path.listFiles()
-
-        Logger.debug { fileCollection.contentToString() }
-
-        if (fileCollection != null) {
-            // symbolic links are skipped, as the scan does
-            val (files, directories) = fileCollection
-                .filterNot { Files.isSymbolicLink(it.toPath()) }
-                .partition { Files.isRegularFile(it.toPath(), LinkOption.NOFOLLOW_LINKS) }
-
-            if (toTrash)
-                files.filter { it.extension.lowercase() in extensions }
-                    .forEach { it.toTrash() }
-            else
-                deleteFiles(files.filter { it.extension.lowercase() in extensions })
-
-            // proceed in recursion
-            if (recursive)
-                for (dir in directories) {
-                    if (isCancelled) {
-                        Logger.info { "Task canceled" } // NON-NLS
-                        break
-                    }
-
-                    recursiveDeletion(dir)
-                }
-        }
-    }
-
-    private fun deleteFiles(files: List<File>) {
-        Logger.debug { "deleteFiles" }
-
-        for (file in files) {
-            if (isCancelled) {
-                Logger.info { "Task canceled" } // NON-NLS
-                break
-            }
-
-            try {
-                val record = DeletionRecord(file.absolutePath, file.extension, Files.size(file.toPath()), false, instant.toEpochMilli())
-
-                message(i18nString("job.deleting").format(file.relativeTo(directory)))
-
-                val succeeded = file.delete()
-
-                if (succeeded) {
-                    Logger.debug { "Deleting: $file" } // NON-NLS
-                    info.add(record)
-                } else
-                    Logger.warn { "Cannot delete: $file" } // NON-NLS
-            } catch (e: IOException) {
-                Logger.trace(e)
-                Logger.error { "EXCEPTION! Cannot delete: $file" } // NON-NLS
-            } catch (e: SecurityException) {
-                Logger.trace(e)
-                Logger.error { "EXCEPTION! Cannot delete: $file" } // NON-NLS
-            }
-        }
-    }
-
-
-    /**
-     * Move a file to the system trash
-     */
-    private fun File.toTrash(): Boolean {
+    private fun remove(file: File) {
         try {
-            message(i18nString("job.deleting").format(this.relativeTo(directory)))
+            message(i18nString("job.deleting").format(file.relativeTo(directory)))
 
-            val record = DeletionRecord(this.absolutePath, this.extension, Files.size(this.toPath()), true, instant.toEpochMilli())
-            val succeeded = Desktop.getDesktop().moveToTrash(this)
+            val record = DeletionRecord(file.absolutePath, file.extension, Files.size(file.toPath()), toTrash, instant.toEpochMilli())
+            val succeeded = if (toTrash) Desktop.getDesktop().moveToTrash(file) else file.delete()
 
-            if (succeeded)
+            if (succeeded) {
+                Logger.debug { "Removed: $file" } // NON-NLS
                 info.add(record)
-
-            return succeeded
+            } else
+                Logger.warn { "Cannot remove: $file" } // NON-NLS
         } catch (e: IOException) {
-            Logger.error(e)
-            return false
+            Logger.error(e, "Cannot remove: $file") // NON-NLS
         } catch (e: SecurityException) {
-            Logger.error(e)
-            return false
+            Logger.error(e, "Cannot remove: $file") // NON-NLS
         }
     }
 }

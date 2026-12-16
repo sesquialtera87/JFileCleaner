@@ -37,6 +37,7 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid
 import org.kordamp.ikonli.swing.FontIcon
 import org.mth.cleaner.ApplicationContext
 import org.mth.cleaner.ApplicationContext.*
+import org.mth.cleaner.*
 import org.mth.cleaner.ui.FlatLightUI.Companion.installFont
 import org.mth.getFormattedSize
 import org.mth.swing.ToggleButton
@@ -74,60 +75,67 @@ private fun uiColor(key: String): Color = FlatUIUtils.nonUIResource(UIManager.ge
 @Suppress("JavaIoSerializableObjectMustHaveReadResolve")
 class FlatLightUI : JFrame(), PropertyChangeListener {
 
-    private data class ExtensionInfo(
-        val extension: String,
-        val fileCount: Int,
-        val size: Long,
-        var selected: Boolean = false,
-    )
+    private class RuleRow(val rule: Rule, val files: List<FileEntry>, var selected: Boolean)
 
     /**
-     * The result of a folder scan: the statistics per extension and one sample file per extension (for the icon).
+     * Rows of the main table, one for each rule matching at least a file.
+     * The files excluded in the preview are left out of counts, sizes and deletion.
      */
-    private class ScanResult(val extensions: List<ExtensionInfo>, val samples: Map<String, File>)
+    private object RuleModel : AbstractTableModel() {
+        private val rows = mutableListOf<RuleRow>()
 
-    private object ExtensionModel : AbstractTableModel() {
-        private val data = mutableListOf<ExtensionInfo>()
+        private val excluded = HashSet<Path>()
 
         private val columns = i18nString("cleaner.columnNames").split(',').map { it.trim() }
 
+        /** Size of the included files of all the rows */
         var totalSize = 0L
             private set
 
+        fun row(index: Int): RuleRow = rows[index]
+
+        fun included(row: RuleRow): List<FileEntry> =
+            if (excluded.isEmpty()) row.files else row.files.filter { it.path !in excluded }
+
+        fun isExcluded(path: Path) = path in excluded
+
+        fun setExcluded(path: Path, exclude: Boolean) {
+            if (exclude) excluded.add(path) else excluded.remove(path)
+            totalSize = rows.sumOf { r -> included(r).sumOf { it.size } }
+            // all rows: the share of each one depends on the total
+            if (rows.isNotEmpty()) fireTableRowsUpdated(0, rows.size - 1)
+        }
+
         fun selectAll(selected: Boolean) {
-            data.forEach { it.selected = selected }
+            rows.forEach { it.selected = selected }
+            if (rows.isNotEmpty()) fireTableRowsUpdated(0, rows.size - 1)
+        }
+
+        fun setData(matches: List<RuleMatch>, preselect: Boolean) {
+            rows.clear()
+            excluded.clear()
+            rows.addAll(matches.map { RuleRow(it.rule, it.files, preselect) })
+            totalSize = rows.sumOf { r -> r.files.sumOf { it.size } }
             fireTableDataChanged()
         }
 
-        fun setData(data: Collection<ExtensionInfo>) {
-            this.data.clear()
-            this.data.addAll(data)
-            totalSize = data.sumOf { it.size }
-            fireTableDataChanged()
-        }
+        fun totalFileCount(): Int = rows.sumOf { it.files.size }
 
-        fun totalFileCount(): Int = data.sumOf { it.fileCount }
+        fun selectionCount(): Int = rows.count { it.selected }
 
-        fun selectionCount(): Int = data.count { it.selected }
-
-        fun selectedFileCount(): Int = data.filter { it.selected }.sumOf { it.fileCount }
-
-        fun selectedTotalFileSize(): Long = data.filter { it.selected }.sumOf { it.size }
-
-        fun getSelectedExtensions(): Set<String> = data.filter { it.selected }
-            .map { it.extension.lowercase() }
-            .toSet()
+        /** The files that a clean would remove */
+        fun selectedFiles(): List<FileEntry> = rows.filter { it.selected }.flatMap { included(it) }
 
         override fun isCellEditable(rowIndex: Int, columnIndex: Int) = columnIndex == 0
 
         override fun setValueAt(value: Any?, rowIndex: Int, columnIndex: Int) {
             if (columnIndex == 0 && value is Boolean) {
-                data[rowIndex].selected = value
+                rows[rowIndex].selected = value
                 fireTableCellUpdated(rowIndex, columnIndex)
             }
         }
 
-        override fun getRowCount(): Int = data.size
+        override fun getRowCount(): Int = rows.size
 
         override fun getColumnName(column: Int): String = columns[column].uppercase()
 
@@ -135,16 +143,61 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
 
         override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
             0 -> java.lang.Boolean::class.java
-            1 -> String::class.java
+            1 -> Rule::class.java
             2 -> java.lang.Integer::class.java
             else -> java.lang.Long::class.java
         }
 
         override fun getValueAt(rowIndex: Int, columnIndex: Int): Any = when (columnIndex) {
-            0 -> data[rowIndex].selected
-            1 -> data[rowIndex].extension
-            2 -> data[rowIndex].fileCount
-            else -> data[rowIndex].size // the size, and its share of the total
+            0 -> rows[rowIndex].selected
+            1 -> rows[rowIndex].rule
+            2 -> included(rows[rowIndex]).size
+            else -> included(rows[rowIndex]).sumOf { it.size } // the size, and its share of the total
+        }
+    }
+
+    /**
+     * The files of the rule selected in the main table; unchecking a file excludes it from the deletion
+     */
+    private object PreviewModel : AbstractTableModel() {
+        var root: Path? = null
+
+        private var files: List<FileEntry> = emptyList()
+
+        private val columns = i18nString("preview.columnNames").split(',').map { it.trim() }
+
+        fun show(row: RuleRow?) {
+            files = row?.files ?: emptyList()
+            fireTableDataChanged()
+        }
+
+        override fun getRowCount() = files.size
+
+        override fun getColumnCount() = 3
+
+        override fun getColumnName(column: Int): String = columns[column].uppercase()
+
+        override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
+            0 -> java.lang.Boolean::class.java
+            1 -> String::class.java
+            else -> java.lang.Long::class.java
+        }
+
+        override fun isCellEditable(rowIndex: Int, columnIndex: Int) = columnIndex == 0
+
+        override fun setValueAt(value: Any?, rowIndex: Int, columnIndex: Int) {
+            if (columnIndex == 0 && value is Boolean) {
+                RuleModel.setExcluded(files[rowIndex].path, !value)
+                fireTableRowsUpdated(rowIndex, rowIndex)
+            }
+        }
+
+        fun path(rowIndex: Int): Path = files[rowIndex].path
+
+        override fun getValueAt(rowIndex: Int, columnIndex: Int): Any = when (columnIndex) {
+            0 -> !RuleModel.isExcluded(files[rowIndex].path)
+            1 -> root?.let { files[rowIndex].path.let(it::relativize).toString() } ?: files[rowIndex].path.toString()
+            else -> files[rowIndex].size
         }
     }
 
@@ -164,10 +217,10 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         ): Component = checkBox
 
         fun syncWithSelection(table: JTable) {
-            val selected = ExtensionModel.selectionCount()
+            val selected = RuleModel.selectionCount()
             checkBox.state = when {
                 selected == 0 -> FlatTriStateCheckBox.State.UNSELECTED
-                selected == ExtensionModel.rowCount -> FlatTriStateCheckBox.State.SELECTED
+                selected == RuleModel.rowCount -> FlatTriStateCheckBox.State.SELECTED
                 else -> FlatTriStateCheckBox.State.INDETERMINATE
             }
             table.tableHeader?.repaint()
@@ -181,11 +234,12 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         override fun getTableCellRendererComponent(
             table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
         ): Component {
-            super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
+            val rule = value as Rule
+            super.getTableCellRendererComponent(table, rule.suffix, isSelected, false, row, column)
             border = EmptyBorder(0, 4, 0, 0)
             iconTextGap = 10
-            icon = iconCache[value]
-            text = ".${value.toString().lowercase()}"
+            icon = iconCache[rule.suffix]
+            toolTipText = rule.source?.let { i18nString("rule.requiresSource").format(it) }
             font = uiFont("semibold.font")
             if (!isSelected) foreground = uiColor("grayForeground")
             return this
@@ -224,7 +278,7 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         override fun getTableCellRendererComponent(
             table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
         ): Component {
-            val total = ExtensionModel.totalSize
+            val total = RuleModel.totalSize
             fraction = if (total > 0) (value as Long).toDouble() / total else 0.0
             selected = isSelected
             background = if (isSelected) table.selectionBackground else table.background
@@ -263,50 +317,16 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
     }
 
     /**
-     * Scans a folder in background, collecting count and size of the files for each extension.
-     * Files without extension and symbolic links are ignored, as the deletion does.
+     * Scans a folder in background with the selected profile
      */
-    private inner class ScanWorker(private val directory: File, private val recursive: Boolean, private val generation: Int) :
-        SwingWorker<ScanResult, Unit>() {
+    private inner class ScanWorker(
+        private val directory: File,
+        private val recursive: Boolean,
+        private val profile: Profile,
+        private val generation: Int,
+    ) : SwingWorker<List<RuleMatch>, Unit>() {
 
-        override fun doInBackground(): ScanResult {
-            val stats = TreeMap<String, LongArray>() // extension -> [count, size]
-            val samples = HashMap<String, File>()
-
-            fun visit(file: Path, attrs: BasicFileAttributes) {
-                if (!attrs.isRegularFile) return
-                val ext = file.extension.uppercase()
-                if (ext.isEmpty()) return
-
-                stats.getOrPut(ext) { LongArray(2) }.let { it[0]++; it[1] += attrs.size() }
-                samples.putIfAbsent(ext, file.toFile())
-            }
-
-            val root = directory.toPath()
-
-            if (recursive) {
-                Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
-                    override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                        visit(file, attrs)
-                        return if (isCancelled) FileVisitResult.TERMINATE else FileVisitResult.CONTINUE
-                    }
-
-                    override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
-                })
-            } else {
-                Files.newDirectoryStream(root).use { stream ->
-                    for (file in stream) {
-                        try {
-                            visit(file, Files.readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS))
-                        } catch (e: IOException) {
-                            Logger.warn { "Cannot read $file" } // NON-NLS
-                        }
-                    }
-                }
-            }
-
-            return ScanResult(stats.map { (ext, s) -> ExtensionInfo(ext, s[0].toInt(), s[1]) }, samples)
-        }
+        override fun doInBackground(): List<RuleMatch> = scanFolder(directory.toPath(), recursive, profile) { isCancelled }
 
         override fun done() {
             if (generation != scanGeneration || isCancelled) return
@@ -315,16 +335,21 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
                 get()
             } catch (e: Exception) {
                 Logger.error(e)
-                ScanResult(emptyList(), emptyMap())
+                emptyList()
             }
 
-            result.samples.forEach { (ext, file) ->
-                if (ext !in iconCache)
-                    FileSystemView.getFileSystemView().getSystemIcon(file, 18, 18)?.let { iconCache[ext] = it }
+            result.forEach { match ->
+                if (match.rule.suffix !in iconCache)
+                    match.files.firstOrNull()?.let { entry ->
+                        FileSystemView.getFileSystemView().getSystemIcon(entry.path.toFile(), 18, 18)?.let { iconCache[match.rule.suffix] = it }
+                    }
             }
 
-            ExtensionModel.setData(result.extensions)
-            showTableOrMessage(if (result.extensions.isEmpty()) i18nString("scan.empty") else null)
+            PreviewModel.root = directory.toPath()
+            RuleModel.setData(result, profile.preselect)
+            showTableOrMessage(if (result.isEmpty()) i18nString("scan.empty") else null)
+
+            if (table.rowCount > 0) table.setRowSelectionInterval(0, 0) else updatePreview()
         }
     }
 
@@ -410,11 +435,69 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
     private val selectedTile = Tile(getSvgIcon("check.svg", 24, 24), "0", i18nString("tile.selected"), UIManager.getColor("primaryColor"))
     private val sizeTile = Tile(getSvgIcon("file-size.svg", 26, 26), "0 bytes", i18nString("tile.toFree"), UIManager.getColor("tile.orange"))
 
-    private val table: JTable = JTable(ExtensionModel).apply {
-        rowSorter = TableRowSorter(ExtensionModel).apply {
+    private val profileBox = JComboBox(Profiles.all.toTypedArray()).apply {
+        renderer = object : DefaultListCellRenderer() {
+            override fun getListCellRendererComponent(
+                list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
+            ): Component = super.getListCellRendererComponent(
+                list, (value as? Profile)?.let { i18nString("profile.${it.id}") }, index, isSelected, cellHasFocus
+            )
+        }
+        font = uiFont("semibold.font")
+        putClientProperty("JComponent.roundRect", true)
+        addActionListener { scan() }
+    }
+
+    private val previewTitle = JLabel().apply {
+        font = uiFont("h4.font")
+        foreground = uiColor("grayForeground")
+    }
+
+    private val previewSubtitle = JLabel().apply {
+        font = uiFont("small.font")
+    }
+
+    private val previewTable: JTable = JTable(PreviewModel).apply {
+        fillsViewportHeight = true
+        showVerticalLines = false
+        intercellSpacing = Dimension(0, 1)
+        rowHeight = 28
+        styleHeader(this, setOf(2))
+        columnModel.getColumn(0).apply { maxWidth = 36; minWidth = 36 }
+        columnModel.getColumn(1).cellRenderer = object : DefaultTableCellRenderer() {
+            override fun getTableCellRendererComponent(
+                table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+            ): Component {
+                super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
+                val modelRow = table.convertRowIndexToModel(row)
+                toolTipText = PreviewModel.path(modelRow).toString()
+                if (!isSelected)
+                    foreground = if (PreviewModel.getValueAt(modelRow, 0) as Boolean) uiColor("grayForeground") else uiColor("Bar.trackColor").darker()
+                return this
+            }
+        }
+        columnModel.getColumn(2).apply { cellRenderer = NumberRenderer(true); preferredWidth = 70; maxWidth = 90 }
+    }
+
+    private val previewPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill]", "[][]6[grow, fill]")).apply { // NON-NLS
+        isOpaque = false
+        border = MatteBorder(0, 1, 0, 0, UIManager.getColor("Card.borderColor"))
+        add(previewTitle, "wrap") // NON-NLS
+        add(previewSubtitle, "wrap") // NON-NLS
+        add(JScrollPane(previewTable).apply {
+            border = BorderFactory.createEmptyBorder()
+            viewport.background = UIManager.getColor("Card.background")
+        })
+    }
+
+    private val table: JTable = JTable(RuleModel).apply {
+        rowSorter = TableRowSorter(RuleModel).apply {
             setSortable(0, false)
             setSortable(4, false)
+            setComparator(1, compareBy<Rule> { it.suffix })
         }
+        selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
+        selectionModel.addListSelectionListener { if (!it.valueIsAdjusting) updatePreview() }
         fillsViewportHeight = true
         showVerticalLines = false
         intercellSpacing = Dimension(0, 1)
@@ -428,30 +511,13 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         columnModel.getColumn(1).cellRenderer = ExtensionRenderer()
         columnModel.getColumn(2).apply { cellRenderer = NumberRenderer(false); preferredWidth = 70 }
         columnModel.getColumn(3).apply { cellRenderer = NumberRenderer(true); preferredWidth = 90 }
-        columnModel.getColumn(4).apply { cellRenderer = ShareRenderer(); preferredWidth = 180 }
+        columnModel.getColumn(4).apply { cellRenderer = ShareRenderer(); preferredWidth = 140 }
 
-        val defaultHeaderRenderer = tableHeader.defaultRenderer
-        tableHeader.defaultRenderer = TableCellRenderer { t, value, isSelected, hasFocus, row, column ->
-            defaultHeaderRenderer.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column).apply {
-                if (this is JLabel) {
-                    val numeric = t.convertColumnIndexToModel(column) in 2..3
-                    horizontalAlignment = if (numeric) SwingConstants.RIGHT else SwingConstants.LEFT
-                    horizontalTextPosition = SwingConstants.LEADING
-                    border = BorderFactory.createCompoundBorder(
-                        MatteBorder(0, 0, 1, 0, UIManager.getColor("Card.borderColor")),
-                        EmptyBorder(0, if (numeric) 0 else 4, 0, if (numeric) 12 else 0)
-                    )
-                }
-            }
-        }
-        tableHeader.putClientProperty(
-            FlatClientProperties.STYLE,
-            "separatorColor: \$Card.background; bottomSeparatorColor: \$Card.background; background: \$Card.background"
-        )
+        styleHeader(this, setOf(2, 3))
         tableHeader.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
                 if (SwingUtilities.isLeftMouseButton(e) && table.convertColumnIndexToModel(tableHeader.columnAtPoint(e.point)) == 0) {
-                    ExtensionModel.selectAll(ExtensionModel.selectionCount() < ExtensionModel.rowCount)
+                    RuleModel.selectAll(RuleModel.selectionCount() < RuleModel.rowCount)
                 }
             }
         })
@@ -478,21 +544,27 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
 
     private val tableBody = JPanel(CardLayout()).apply {
         isOpaque = false
-        add(JScrollPane(table).apply {
-            border = BorderFactory.createEmptyBorder()
-            viewport.background = UIManager.getColor("Card.background")
-        }, "table") // NON-NLS
+        JPanel(MigLayout("insets 0, fill", "[grow, fill]10[320!, fill]", "[grow, fill]")).apply { // NON-NLS
+            isOpaque = false
+            add(JScrollPane(table).apply {
+                border = BorderFactory.createEmptyBorder()
+                viewport.background = UIManager.getColor("Card.background")
+            })
+            add(previewPanel)
+        }.let { add(it, "table") } // NON-NLS
         add(messageLabel, "message") // NON-NLS
     }
 
-    private val tableCard = Card(MigLayout("insets 12 4 4 4, fill", "[grow][][]", "[][grow, fill]")).apply { // NON-NLS
-        add(JLabel(i18nString("cleaner.tableTitle")).apply {
+    private val tableCard = Card(MigLayout("insets 12 4 4 4, fill", "[][grow][][]", "[][grow, fill]")).apply { // NON-NLS
+        add(JLabel(i18nString("cleaner.profileLabel")).apply {
             font = uiFont("h3.font")
             foreground = uiColor("grayForeground")
-        }, "gapx 12") // NON-NLS
+        }, "gapx 12, split 2") // NON-NLS
+        add(profileBox, "gapx 10")  // NON-NLS
+        add(JLabel(), "growx") // NON-NLS
         add(JLabel(i18nString("recursionOption.text")))
         add(recursionToggleButton, "gapx 6 12, wrap") // NON-NLS
-        add(tableBody, "span, grow, gapy 6") // NON-NLS
+        add(tableBody, "span, grow, gapy 8") // NON-NLS
     }
 
     private val actionCard = Card(MigLayout("insets 10 16 10 10, fill", "[][grow][]", "[center]")).apply { // NON-NLS
@@ -533,6 +605,7 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
                 setProperty("last-folder", currentDirectory.toPath().normalize().absolutePathString())
                 setProperty("use-trash", trashToggleButton.isSelected.toString())
                 setProperty("recursive", recursionToggleButton.isSelected.toString())
+                setProperty("profile", (profileBox.selectedItem as Profile).id)
             }
         }
 
@@ -541,6 +614,7 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
             org.mth.execute {
                 trashToggleButton.isSelected = trashSupported && properties.getProperty("use-trash", "true").toBoolean()
                 recursionToggleButton.isSelected = properties.getProperty("recursive", "false").toBoolean()
+                profileBox.selectedItem = Profiles.byId(properties.getProperty("profile"))
                 val lastFolder = File(properties.getProperty("last-folder", System.getProperty("user.home")))
                 updateDirectory(if (lastFolder.isDirectory) lastFolder else File(System.getProperty("user.home")))
             }
@@ -563,15 +637,15 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
 
     init {
         addPropertyChangeListener(this)
-        ExtensionModel.addTableModelListener { refreshSummary() }
+        RuleModel.addTableModelListener { refreshSummary() }
 
         add(scenePanel, BorderLayout.CENTER)
         add(drawer, BorderLayout.WEST)
 
         title = i18nString("app.name")
         defaultCloseOperation = EXIT_ON_CLOSE
-        preferredSize = Dimension(980, 660)
-        minimumSize = Dimension(860, 560)
+        preferredSize = Dimension(1140, 700)
+        minimumSize = Dimension(1020, 600)
 
         refreshSummary()
     }
@@ -591,15 +665,17 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
      * Updates tiles, header checkbox and the clean button after any change of data or selection
      */
     private fun refreshSummary() {
-        val selectedFiles = ExtensionModel.selectedFileCount()
-        val selectedSize = ExtensionModel.selectedTotalFileSize().getFormattedSize()
+        val selected = RuleModel.selectedFiles()
+        val selectedFiles = selected.size
+        val selectedSize = selected.sumOf { it.size }.getFormattedSize()
         val toTrash = trashToggleButton.isSelected
 
-        filesTile.setText("%,d".format(ExtensionModel.totalFileCount()))
-        extensionsTile.setText(ExtensionModel.rowCount.toString())
+        filesTile.setText("%,d".format(RuleModel.totalFileCount()))
+        extensionsTile.setText(RuleModel.rowCount.toString())
         selectedTile.setText("%,d".format(selectedFiles))
-        sizeTile.setText(ExtensionModel.selectedTotalFileSize().getFormattedSize())
+        sizeTile.setText(selectedSize)
         CheckBoxHeaderRenderer.syncWithSelection(table)
+        updatePreviewHeader()
 
         trashHintLabel.text = i18nString(
             when {
@@ -622,17 +698,80 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         )
     }
 
+    /**
+     * Flat header: no column separators, one bottom line, numeric columns ([numeric], model indexes) aligned to the right
+     */
+    private fun styleHeader(table: JTable, numeric: Set<Int>) {
+        val defaultHeaderRenderer = table.tableHeader.defaultRenderer
+        table.tableHeader.defaultRenderer = TableCellRenderer { t, value, isSelected, hasFocus, row, column ->
+            defaultHeaderRenderer.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column).apply {
+                if (this is JLabel) {
+                    val isNumeric = t.convertColumnIndexToModel(column) in numeric
+                    horizontalAlignment = if (isNumeric) SwingConstants.RIGHT else SwingConstants.LEFT
+                    horizontalTextPosition = SwingConstants.LEADING
+                    border = BorderFactory.createCompoundBorder(
+                        MatteBorder(0, 0, 1, 0, UIManager.getColor("Card.borderColor")),
+                        EmptyBorder(0, if (isNumeric) 0 else 4, 0, if (isNumeric) 12 else 0)
+                    )
+                }
+            }
+        }
+        table.tableHeader.putClientProperty(
+            FlatClientProperties.STYLE,
+            "separatorColor: \$Card.background; bottomSeparatorColor: \$Card.background; background: \$Card.background"
+        )
+    }
+
+    /**
+     * Shows in the preview the files of the rule selected in the main table
+     */
+    private fun updatePreview() {
+        PreviewModel.show(selectedRuleRow())
+        updatePreviewHeader()
+    }
+
+    /**
+     * The row selected in the main table. Model listeners may run before the table has updated its selection
+     * and sorter, so an index can be out of date: in that case there is no selection yet.
+     */
+    private fun selectedRuleRow(): RuleRow? {
+        val view = table.selectedRow
+        if (view < 0 || view >= table.rowCount) return null
+
+        val model = try {
+            table.convertRowIndexToModel(view)
+        } catch (e: IndexOutOfBoundsException) {
+            return null
+        }
+        return if (model in 0 until RuleModel.rowCount) RuleModel.row(model) else null
+    }
+
+    private fun updatePreviewHeader() {
+        val row = selectedRuleRow()
+
+        if (row == null) {
+            previewTitle.text = i18nString("preview.title")
+            previewSubtitle.text = i18nString("preview.empty")
+        } else {
+            previewTitle.text = row.rule.suffix
+            val count = i18nString("preview.count").format(RuleModel.included(row).size, row.files.size)
+            val condition = row.rule.source?.let { i18nString("rule.requiresSource").format(it) }
+            previewSubtitle.text = if (condition == null) count else "<html>$count<br>$condition</html>" // NON-NLS
+        }
+    }
+
     private fun showTableOrMessage(message: String?) {
         if (message != null) messageLabel.text = message
         (tableBody.layout as CardLayout).show(tableBody, if (message == null) "table" else "message") // NON-NLS
     }
 
     private fun clean() {
-        val count = ExtensionModel.selectedFileCount()
+        val files = RuleModel.selectedFiles()
+        val count = files.size
         if (count == 0) return
 
         val toTrash = trashToggleButton.isSelected
-        val size = ExtensionModel.selectedTotalFileSize().getFormattedSize()
+        val size = files.sumOf { it.size }.getFormattedSize()
 
         val choice = JOptionPane.showConfirmDialog(
             this,
@@ -646,7 +785,7 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
             return
 
         val dialog = ProgressPopup()
-        val job = DeletionJob(currentDirectory, ExtensionModel.getSelectedExtensions(), toTrash, recursionToggleButton.isSelected, dialog)
+        val job = DeletionJob(currentDirectory, files.map { it.path.toFile() }, toTrash, dialog)
 
         SwingUtilities.invokeLater {
             dialog.addJob(job)
@@ -683,10 +822,10 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
      */
     private fun scan() {
         currentScan?.cancel(true)
-        ExtensionModel.setData(emptyList())
+        RuleModel.setData(emptyList(), false)
         showTableOrMessage(i18nString("scan.running"))
 
-        ScanWorker(currentDirectory, recursionToggleButton.isSelected, ++scanGeneration).also {
+        ScanWorker(currentDirectory, recursionToggleButton.isSelected, profileBox.selectedItem as Profile, ++scanGeneration).also {
             currentScan = it
             it.execute()
         }

@@ -1,0 +1,152 @@
+/*
+ * Copyright (c) 2026 Mattia Marelli
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package org.mth.cleaner
+
+import org.tinylog.Logger
+import java.io.IOException
+import java.nio.file.*
+import java.nio.file.attribute.BasicFileAttributes
+import kotlin.io.path.extension
+import kotlin.io.path.name
+
+/**
+ * Selects the files whose name ends with [suffix] (case-insensitive).
+ *
+ * If [source] is given, a file `X<suffix>` matches only when `X.<source>` exists in the same folder:
+ * e.g. `main.aux` is removed only if `main.tex` is there.
+ */
+data class Rule(val suffix: String, val source: String? = null)
+
+/**
+ * A file selected by a rule, with its size at scan time
+ */
+data class FileEntry(val path: Path, val size: Long)
+
+/**
+ * The files of a folder matched by a rule
+ */
+data class RuleMatch(val rule: Rule, val files: List<FileEntry>)
+
+sealed interface Profile {
+    /** Stable identifier, saved in the preferences */
+    val id: String
+
+    /** Whether the rules found are selected right after a scan */
+    val preselect: Boolean
+
+    /** The rule matching [file], or null */
+    fun match(file: Path): Rule?
+}
+
+/**
+ * One rule for each extension found: the original behaviour of the application
+ */
+object AllExtensions : Profile {
+    override val id = "extensions" // NON-NLS
+    override val preselect = false
+
+    override fun match(file: Path): Rule? {
+        val ext = file.extension.lowercase()
+        return if (ext.isEmpty()) null else Rule(".$ext")
+    }
+}
+
+/**
+ * A fixed set of rules; when more rules match, the longest suffix wins
+ */
+class RuleProfile(override val id: String, rules: List<Rule>, override val preselect: Boolean = true) : Profile {
+
+    private val rules = rules.sortedByDescending { it.suffix.length }
+
+    override fun match(file: Path): Rule? {
+        val name = file.name
+        val lower = name.lowercase()
+        val rule = rules.firstOrNull { lower.endsWith(it.suffix) && lower.length > it.suffix.length } ?: return null
+
+        if (rule.source != null) {
+            val stem = name.substring(0, name.length - rule.suffix.length)
+            if (!Files.isRegularFile(file.resolveSibling("$stem.${rule.source}")))
+                return null
+        }
+        return rule
+    }
+}
+
+object Profiles {
+
+    @Suppress("SpellCheckingInspection")
+    val LATEX = RuleProfile(
+        "latex", // NON-NLS
+        listOf(
+            ".aux", ".log", ".toc", ".lof", ".lot", ".out", ".loa", ".thm",
+            ".bbl", ".blg", ".bcf", ".run.xml", "-blx.bib",
+            ".fls", ".fdb_latexmk", ".synctex.gz", ".synctex(busy)", ".xdv",
+            ".nav", ".snm", ".vrb",
+            ".idx", ".ilg", ".ind", ".glo", ".gls", ".glg", ".ist", ".acn", ".acr", ".alg", ".xdy",
+        ).map { Rule(it, source = "tex") } // NON-NLS
+    )
+
+    val all: List<Profile> = listOf(AllExtensions, LATEX)
+
+    fun byId(id: String?): Profile = all.firstOrNull { it.id == id } ?: AllExtensions
+}
+
+/**
+ * Collects the files under [root] matched by [profile], grouped by rule and sorted by suffix.
+ * Symbolic links are never followed nor matched.
+ */
+fun scanFolder(root: Path, recursive: Boolean, profile: Profile, cancelled: () -> Boolean = { false }): List<RuleMatch> {
+    val matches = HashMap<Rule, MutableList<FileEntry>>()
+
+    fun visit(file: Path, attrs: BasicFileAttributes) {
+        if (!attrs.isRegularFile) return
+        val rule = profile.match(file) ?: return
+        matches.getOrPut(rule) { mutableListOf() }.add(FileEntry(file, attrs.size()))
+    }
+
+    if (recursive) {
+        Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                visit(file, attrs)
+                return if (cancelled()) FileVisitResult.TERMINATE else FileVisitResult.CONTINUE
+            }
+
+            override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
+        })
+    } else {
+        Files.newDirectoryStream(root).use { stream ->
+            for (file in stream) {
+                try {
+                    visit(file, Files.readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS))
+                } catch (e: IOException) {
+                    Logger.warn { "Cannot read $file" } // NON-NLS
+                }
+            }
+        }
+    }
+
+    return matches.map { (rule, files) -> RuleMatch(rule, files.sortedBy { it.path }) }.sortedBy { it.rule.suffix }
+}

@@ -186,8 +186,8 @@ public class ApplicationContext {
 
         var preferences = loadPreferences();
 
-        var width = Integer.parseInt(preferences.getProperty("frame.width", "980"));
-        var height = Integer.parseInt(preferences.getProperty("frame.height", "660"));
+        var width = Integer.parseInt(preferences.getProperty("frame.width", "1140"));
+        var height = Integer.parseInt(preferences.getProperty("frame.height", "700"));
 
         var frame = new FlatLightUI();
         frame.setPreferredSize(new Dimension(width, height));
