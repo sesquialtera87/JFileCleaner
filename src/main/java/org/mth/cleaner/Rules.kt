@@ -51,8 +51,11 @@ data class FileEntry(val path: Path, val size: Long)
 data class RuleMatch(val rule: Rule, val files: List<FileEntry>)
 
 sealed interface Profile {
-    /** Stable identifier, saved in the preferences */
+    /** Stable identifier, saved in the preferences: the file name for the profiles read from file */
     val id: String
+
+    /** Name shown to the user */
+    val name: String
 
     /** Whether the rules found are selected right after a scan */
     val preselect: Boolean
@@ -66,6 +69,7 @@ sealed interface Profile {
  */
 object AllExtensions : Profile {
     override val id = "extensions" // NON-NLS
+    override val name: String get() = ApplicationContext.i18nString("profile.extensions")
     override val preselect = false
 
     override fun match(file: Path): Rule? {
@@ -77,9 +81,14 @@ object AllExtensions : Profile {
 /**
  * A fixed set of rules; when more rules match, the longest suffix wins
  */
-class RuleProfile(override val id: String, rules: List<Rule>, override val preselect: Boolean = true) : Profile {
+class RuleProfile(
+    override val id: String,
+    override val name: String,
+    rules: List<Rule>,
+    override val preselect: Boolean = true,
+) : Profile {
 
-    private val rules = rules.sortedByDescending { it.suffix.length }
+    val rules = rules.sortedByDescending { it.suffix.length }
 
     override fun match(file: Path): Rule? {
         val name = file.name
@@ -93,25 +102,6 @@ class RuleProfile(override val id: String, rules: List<Rule>, override val prese
         }
         return rule
     }
-}
-
-object Profiles {
-
-    @Suppress("SpellCheckingInspection")
-    val LATEX = RuleProfile(
-        "latex", // NON-NLS
-        listOf(
-            ".aux", ".log", ".toc", ".lof", ".lot", ".out", ".loa", ".thm",
-            ".bbl", ".blg", ".bcf", ".run.xml", "-blx.bib",
-            ".fls", ".fdb_latexmk", ".synctex.gz", ".synctex(busy)", ".xdv",
-            ".nav", ".snm", ".vrb",
-            ".idx", ".ilg", ".ind", ".glo", ".gls", ".glg", ".ist", ".acn", ".acr", ".alg", ".xdy",
-        ).map { Rule(it, source = "tex") } // NON-NLS
-    )
-
-    val all: List<Profile> = listOf(AllExtensions, LATEX)
-
-    fun byId(id: String?): Profile = all.firstOrNull { it.id == id } ?: AllExtensions
 }
 
 /**

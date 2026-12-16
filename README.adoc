@@ -19,5 +19,24 @@ Only two simple options are implemented.
 * *Use System Trash* By activating this option, you will exploit the `java.awt.Desktop` class and its `moveToTrash` method to remove the selected file and put them into the system trash. This option could be disabled if the trashing capability is not supported by the current system (this is checked with `Desktop.isSupported` method)
 * *Recurse in subfolders* With this option the deletion process go down into every subdirectory, searching for the selected extensions and deleting them.
 
+== Cleaning profiles
+A profile decides which files are offered for deletion. _All extensions_ lists every extension found in the folder; the other profiles are read from the `.properties` files in `~/.mthApp/JFC/profiles`, one profile per file. The built-in profiles (currently _LaTeX auxiliary files_) are copied there when missing, so they can be freely edited.
+
+[source,properties]
+----
+name=LaTeX auxiliary files
+source=tex
+preselect=true
+patterns=*.aux, *.log, *.toc, \
+         *.synctex.gz, *-blx.bib
+----
+
+* `patterns` (required): comma separated, each one `*` followed by a suffix
+* `source` (optional): a file matches only if a file with the same base name and this extension is next to it, e.g. `main.aux` only if `main.tex` exists
+* `preselect` (optional, default `true`): select the matching rules right after a scan
+* `name` (optional, default: the file name): the name shown in the application
+
+The buttons next to the profile list open the profile folder and reload the profiles. A file with errors is skipped and reported by a warning icon.
+
 == Installation and run
 Currently the application is tested only on Windows and run with a JRE not lower than 17. The zipped package can be downloaded from the https://github.com/sesquialtera87/JFileCleaner/releases[release page] and could be extracted wherever you want on your local filesystem. The application then can be launched by running the `JFileCleaner.jar` or through the `exe` provided in the package.

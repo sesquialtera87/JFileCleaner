@@ -184,6 +184,8 @@ public class ApplicationContext {
 
         setuLaf();
 
+        ProfileStore.INSTANCE.reload();
+
         var preferences = loadPreferences();
 
         var width = Integer.parseInt(preferences.getProperty("frame.width", "1140"));

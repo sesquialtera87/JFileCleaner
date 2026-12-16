@@ -435,18 +435,36 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
     private val selectedTile = Tile(getSvgIcon("check.svg", 24, 24), "0", i18nString("tile.selected"), UIManager.getColor("primaryColor"))
     private val sizeTile = Tile(getSvgIcon("file-size.svg", 26, 26), "0 bytes", i18nString("tile.toFree"), UIManager.getColor("tile.orange"))
 
-    private val profileBox = JComboBox(Profiles.all.toTypedArray()).apply {
+    private val profileBox = JComboBox(ProfileStore.profiles.toTypedArray()).apply {
         renderer = object : DefaultListCellRenderer() {
             override fun getListCellRendererComponent(
                 list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
             ): Component = super.getListCellRendererComponent(
-                list, (value as? Profile)?.let { i18nString("profile.${it.id}") }, index, isSelected, cellHasFocus
+                list, (value as? Profile)?.name, index, isSelected, cellHasFocus
             )
         }
         font = uiFont("semibold.font")
         putClientProperty("JComponent.roundRect", true)
-        addActionListener { scan() }
+        addActionListener { if (!reloadingProfiles) scan() }
     }
+
+    /** True while the profile list is being replaced, to avoid a scan for each change of the combo */
+    private var reloadingProfiles = false
+
+    private val profileWarning = JLabel(FontIcon.of(FontAwesomeSolid.EXCLAMATION_TRIANGLE, 15, UIManager.getColor("tile.orange")))
+
+    private val openProfilesButton = iconButton(FontAwesomeSolid.FOLDER_OPEN, i18nString("profiles.open")) {
+        try {
+            Desktop.getDesktop().open(ProfileStore.folder.toFile())
+        } catch (e: Exception) {
+            Logger.error(e, "Cannot open ${ProfileStore.folder}") // NON-NLS
+            UIManager.getLookAndFeel().provideErrorFeedback(this)
+        }
+    }.apply {
+        isEnabled = Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)
+    }
+
+    private val reloadProfilesButton = iconButton(FontAwesomeSolid.SYNC_ALT, i18nString("profiles.reload")) { reloadProfiles() }
 
     private val previewTitle = JLabel().apply {
         font = uiFont("h4.font")
@@ -559,8 +577,11 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         add(JLabel(i18nString("cleaner.profileLabel")).apply {
             font = uiFont("h3.font")
             foreground = uiColor("grayForeground")
-        }, "gapx 12, split 2") // NON-NLS
-        add(profileBox, "gapx 10")  // NON-NLS
+        }, "gapx 12, split 5") // NON-NLS
+        add(profileBox, "gapx 10") // NON-NLS
+        add(openProfilesButton, "gapx 4") // NON-NLS
+        add(reloadProfilesButton, "gapx 0") // NON-NLS
+        add(profileWarning, "gapx 4, hidemode 3") // NON-NLS
         add(JLabel(), "growx") // NON-NLS
         add(JLabel(i18nString("recursionOption.text")))
         add(recursionToggleButton, "gapx 6 12, wrap") // NON-NLS
@@ -614,7 +635,7 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
             org.mth.execute {
                 trashToggleButton.isSelected = trashSupported && properties.getProperty("use-trash", "true").toBoolean()
                 recursionToggleButton.isSelected = properties.getProperty("recursive", "false").toBoolean()
-                profileBox.selectedItem = Profiles.byId(properties.getProperty("profile"))
+                profileBox.selectedItem = ProfileStore.byId(properties.getProperty("profile"))
                 val lastFolder = File(properties.getProperty("last-folder", System.getProperty("user.home")))
                 updateDirectory(if (lastFolder.isDirectory) lastFolder else File(System.getProperty("user.home")))
             }
@@ -648,6 +669,7 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
         minimumSize = Dimension(1020, 600)
 
         refreshSummary()
+        updateProfileWarning()
     }
 
     fun injectPreferences(properties: Properties) {
@@ -697,6 +719,41 @@ class FlatLightUI : JFrame(), PropertyChangeListener {
             if (toTrash) null else "background: \$dangerColor; focusedBackground: \$dangerColor; hoverBackground: darken(\$dangerColor, 6%); pressedBackground: darken(\$dangerColor, 12%)"
         )
     }
+
+    private fun iconButton(icon: FontAwesomeSolid, tooltip: String, action: () -> Unit) = JButton().apply {
+        this.icon = FontIcon.of(icon, 14, UIManager.getColor("primaryForeground"))
+        toolTipText = tooltip
+        putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON)
+        addActionListener { action() }
+    }
+
+    /**
+     * Reads the profile files again, keeping the selected profile when it still exists
+     */
+    private fun reloadProfiles() {
+        val selectedId = (profileBox.selectedItem as Profile).id
+        ProfileStore.reload()
+
+        reloadingProfiles = true
+        try {
+            profileBox.model = DefaultComboBoxModel(ProfileStore.profiles.toTypedArray())
+            profileBox.selectedItem = ProfileStore.byId(selectedId)
+        } finally {
+            reloadingProfiles = false
+        }
+
+        updateProfileWarning()
+        scan()
+    }
+
+    private fun updateProfileWarning() {
+        val errors = ProfileStore.errors
+        profileWarning.isVisible = errors.isNotEmpty()
+        profileWarning.toolTipText = if (errors.isEmpty()) null
+        else "<html><b>${i18nString("profiles.errors")}</b><br>" + errors.joinToString("<br>") { it.escapeHtml() } + "</html>" // NON-NLS
+    }
+
+    private fun String.escapeHtml() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") // NON-NLS
 
     /**
      * Flat header: no column separators, one bottom line, numeric columns ([numeric], model indexes) aligned to the right

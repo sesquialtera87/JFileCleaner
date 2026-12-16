@@ -1,0 +1,153 @@
+/*
+ * Copyright (c) 2026 Mattia Marelli
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package org.mth.cleaner
+
+import org.tinylog.Logger
+import java.io.IOException
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.*
+import kotlin.io.path.nameWithoutExtension
+
+/**
+ * Cleaning profiles, read from the `.properties` files of [folder], one profile per file:
+ *
+ * ```
+ * name=LaTeX auxiliary files
+ * source=tex
+ * preselect=true
+ * patterns=*.aux, *.log, *.synctex.gz
+ * ```
+ *
+ * - `patterns` (required): comma separated, each one `*` followed by a suffix, e.g. `*.aux` or `*-blx.bib`
+ * - `source` (optional): extension of the file that must exist next to a match, with the same base name
+ * - `name` (optional, default: the file name) and `preselect` (optional, default `true`)
+ *
+ * The built-in profiles listed in `profiles/profiles.list` are copied into [folder] when missing.
+ * A file with errors is skipped; the errors are collected in [errors].
+ */
+object ProfileStore {
+
+    val folder: Path = ApplicationContext.APP_FOLDER.resolve("profiles") // NON-NLS
+
+    private const val RESOURCES = "/org/mth/cleaner/profiles/" // NON-NLS
+
+    /** Profiles currently available, "All extensions" first */
+    var profiles: List<Profile> = listOf(AllExtensions)
+        private set
+
+    /** One message for each profile file that could not be loaded */
+    var errors: List<String> = emptyList()
+        private set
+
+    fun byId(id: String?): Profile = profiles.firstOrNull { it.id == id } ?: AllExtensions
+
+    /**
+     * Copies the missing built-in profiles, then reads all the profile files
+     */
+    @Suppress("HardCodedStringLiteral")
+    fun reload() {
+        val errors = mutableListOf<String>()
+        val loaded = mutableListOf<Profile>()
+
+        try {
+            Files.createDirectories(folder)
+            installBuiltIns()
+        } catch (e: IOException) {
+            Logger.error(e, "Cannot prepare the profile folder $folder")
+            errors += "$folder: ${e.message}"
+        }
+
+        try {
+            Files.newDirectoryStream(folder, "*.properties").use { stream ->
+                for (file in stream.sortedBy { it.fileName.toString().lowercase() }) {
+                    try {
+                        loaded += parse(file)
+                    } catch (e: ProfileException) {
+                        Logger.warn { "Profile skipped, ${file.fileName}: ${e.message}" }
+                        errors += "${file.fileName}: ${e.message}"
+                    } catch (e: IOException) {
+                        Logger.warn { "Profile skipped, ${file.fileName}: ${e.message}" }
+                        errors += "${file.fileName}: ${e.message}"
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            Logger.error(e, "Cannot read the profile folder $folder")
+        }
+
+        profiles = listOf(AllExtensions) + loaded.sortedBy { it.name.lowercase() }
+        this.errors = errors
+    }
+
+    @Suppress("HardCodedStringLiteral")
+    private fun installBuiltIns() {
+        val index = javaClass.getResourceAsStream(RESOURCES + "profiles.list")?.bufferedReader(UTF_8)?.use { it.readLines() } ?: return
+
+        index.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { name ->
+            val target = folder.resolve("$name.properties")
+            if (Files.notExists(target))
+                javaClass.getResourceAsStream("$RESOURCES$name.properties")?.use { Files.copy(it, target) }
+                    ?: Logger.warn { "Built-in profile not found: $name" }
+        }
+    }
+
+    private class ProfileException(message: String) : Exception(message)
+
+    @Suppress("HardCodedStringLiteral")
+    private fun parse(file: Path): RuleProfile {
+        val properties = Properties()
+        Files.newBufferedReader(file, UTF_8).use { properties.load(it) }
+
+        val id = file.nameWithoutExtension
+        if (id == AllExtensions.id) throw ProfileException("the name '$id' is reserved")
+
+        val source = properties.getProperty("source")?.trim()?.removePrefix(".")?.ifEmpty { null }
+        if (source != null && source.any { it in "*?/\\ ," }) throw ProfileException("invalid source '$source'")
+
+        val preselect = when (properties.getProperty("preselect")?.trim()?.lowercase()) {
+            null, "", "true" -> true
+            "false" -> false
+            else -> throw ProfileException("preselect must be true or false")
+        }
+
+        val patterns = properties.getProperty("patterns")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        if (patterns.isEmpty()) throw ProfileException("no patterns")
+
+        val rules = patterns.map { pattern ->
+            val suffix = pattern.removePrefix("*")
+            if (!pattern.startsWith("*") || suffix.isEmpty() || suffix.any { it in "*?/\\" })
+                throw ProfileException("invalid pattern '$pattern', expected * followed by a suffix, e.g. *.aux")
+            if (source != null && suffix.equals(".$source", ignoreCase = true))
+                throw ProfileException("pattern '$pattern' would match the source files themselves")
+            Rule(suffix.lowercase(), source)
+        }.distinct()
+
+        val name = properties.getProperty("name")?.trim()?.ifEmpty { null } ?: id
+        return RuleProfile(id, name, rules, preselect)
+    }
+}
