@@ -27,420 +27,406 @@ package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
 import net.miginfocom.swing.MigLayout
-import org.jetbrains.annotations.NonNls
 import org.kordamp.ikonli.fontawesome5.FontAwesomeRegular
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid
 import org.kordamp.ikonli.swing.FontIcon
 import org.mth.cleaner.ApplicationContext.*
 import org.mth.getFormattedSize
 import org.mth.history.DeletionRecord
 import org.mth.history.HistoryStore
 import org.tinylog.Logger
-import java.awt.Color
+import java.awt.CardLayout
 import java.awt.Component
-import java.awt.BorderLayout
 import java.awt.GridLayout
-import java.awt.event.ItemEvent
-import java.awt.event.ItemListener
-import java.awt.event.MouseEvent
-import java.time.Month
+import java.io.IOException
+import java.nio.file.Path
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.*
+import java.time.format.FormatStyle
 import javax.swing.*
 import javax.swing.border.EmptyBorder
+import javax.swing.border.MatteBorder
 import javax.swing.table.AbstractTableModel
 import javax.swing.table.DefaultTableCellRenderer
+import javax.swing.table.TableRowSorter
 import kotlin.io.path.Path
 import kotlin.io.path.name
-import java.io.IOException
 
-class HistoryPanel : Drawer.Scene(), ItemListener {
-
-    /**
-     * The model of the history table
-     */
-    private val myTableModel = TableModel()
+/**
+ * The history of the cleanings: one row for each cleaning, its files in the panel on the right.
+ */
+class HistoryPanel : Drawer.Scene() {
 
     /**
-     * All the records of the history, loaded when the panel is shown
+     * The files removed by one cleaning: all the records of a job share the same timestamp
      */
-    private var records: List<DeletionRecord> = emptyList()
+    private class Session(val timestamp: Long, val records: List<DeletionRecord>) {
+        val paths: List<Path> = records.map { Path(it.path) }
+        val folder: Path? = commonFolder(paths)
+        val size = records.sumOf { it.size }
+        val trashed = records.all { it.trashed }
+        val month: YearMonth = YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()))
 
-    /**
-     * The [JComboBox] for year filtering
-     */
-    private val year = JComboBox<Int>().apply {
-        addItemListener(this@HistoryPanel)
-        putClientProperty("JComponent.roundRect", true)
-        putClientProperty("Component.arc", 10)
-        putClientProperty(FlatClientProperties.STYLE, "background: #4d55cc; buttonBackground: #4d55cc;")
-    }
+        /** Extensions, the most frequent first */
+        val types: List<String> = records.groupingBy { it.extension.lowercase() }.eachCount()
+            .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { it.key }
 
-    private val month = JComboBox<Int>().apply {
-        renderer = object : DefaultListCellRenderer() {
-            override fun getListCellRendererComponent(
-                list: JList<*>,
-                value: Any?,
-                index: Int,
-                isSelected: Boolean,
-                cellHasFocus: Boolean,
-            ): Component {
-                val lbl = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus) as JLabel
+        fun relative(path: Path): String = folder?.let { runCatching { it.relativize(path).toString() }.getOrNull() } ?: path.toString()
 
-                if (value != null)
-                    if (value is Int)
-                        lbl.text = Month.of(value).getDisplayName(TextStyle.FULL, Locale.getDefault())
-
-                return lbl
+        companion object {
+            fun commonFolder(paths: List<Path>): Path? = paths.mapNotNull { it.parent }.reduceOrNull { a, b ->
+                var common: Path? = a
+                while (common != null && !b.startsWith(common)) common = common.parent
+                common ?: return null
             }
         }
-        addItemListener(this@HistoryPanel)
-        putClientProperty("JComponent.roundRect", true)
-        putClientProperty(FlatClientProperties.STYLE, "background: \$green; buttonBackground: \$green;")
     }
 
-    private val day = JComboBox<Int>().apply {
-        renderer = object : DefaultListCellRenderer() {
+    private var sessions: List<Session> = emptyList()
 
-            val ALL = i18nString("history.dayBox.all")
+    private object SessionModel : AbstractTableModel() {
+        var data: List<Session> = emptyList()
+            set(value) {
+                field = value
+                fireTableDataChanged()
+            }
 
-            override fun getListCellRendererComponent(
-                list: JList<*>,
-                value: Any?,
-                index: Int,
-                isSelected: Boolean,
-                cellHasFocus: Boolean,
-            ): Component {
-                val lbl = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus) as JLabel
+        private val columns = i18nString("history.columnNames").split(',').map { it.trim() }
 
-                if (value == Int.MIN_VALUE)
-                    lbl.text = ALL
+        private val dateFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 
-                return lbl
+        override fun getRowCount() = data.size
+
+        override fun getColumnCount() = 6
+
+        override fun getColumnName(column: Int): String = columns[column].uppercase()
+
+        override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
+            0 -> java.lang.Long::class.java
+            3 -> java.lang.Integer::class.java
+            4 -> java.lang.Long::class.java
+            5 -> java.lang.Boolean::class.java
+            else -> String::class.java
+        }
+
+        override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
+            val s = data[rowIndex]
+            return when (columnIndex) {
+                0 -> s.timestamp
+                1 -> s.folder?.name ?: s.folder?.toString() ?: ""
+                2 -> s.types.take(3).joinToString("  ") { ".$it" } + if (s.types.size > 3) "  +${s.types.size - 3}" else ""
+                3 -> s.records.size
+                4 -> s.size
+                else -> s.trashed
             }
         }
-        addItemListener(this@HistoryPanel)
-        putClientProperty("JComponent.roundRect", true)
-        putClientProperty(FlatClientProperties.STYLE, "background: #f96e2a; buttonBackground: #f96e2a;")
+
+        fun formatDate(timestamp: Long): String = dateFormat.format(Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()))
     }
 
-    private val table: JTable = object : JTable(myTableModel) {
-        init {
-            selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
-            showVerticalLines = false
-            tableHeader.putClientProperty(
-                FlatClientProperties.STYLE,
-                "separatorColor: \$Card.background; bottomSeparatorColor: \$Card.borderColor; background: \$Card.background"
+    private object FileModel : AbstractTableModel() {
+        var session: Session? = null
+            set(value) {
+                field = value
+                fireTableDataChanged()
+            }
+
+        private val columns = i18nString("preview.columnNames").split(',').map { it.trim() }.drop(1)
+
+        override fun getRowCount() = session?.records?.size ?: 0
+
+        override fun getColumnCount() = 2
+
+        override fun getColumnName(column: Int): String = columns[column].uppercase()
+
+        override fun getColumnClass(columnIndex: Int): Class<*> = if (columnIndex == 0) String::class.java else java.lang.Long::class.java
+
+        override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
+            val s = session!!
+            return if (columnIndex == 0) s.relative(s.paths[rowIndex]) else s.records[rowIndex].size
+        }
+
+        fun fullPath(rowIndex: Int): String = session?.records?.get(rowIndex)?.path ?: ""
+    }
+
+    private val sessionsTile = Tile(getSvgIcon("history.svg", 26, 26), "0", i18nString("history.tile.sessions"), UIManager.getColor("primaryColor"))
+    private val filesTile = Tile(getSvgIcon("file-set.svg", 26, 26), "0", i18nString("history.tile.files"), UIManager.getColor("tile.purple"))
+    private val sizeTile = Tile(getSvgIcon("file-size.svg", 26, 26), "0 bytes", i18nString("history.tile.fileSize"), UIManager.getColor("tile.orange"))
+
+    /** null means all the history */
+    private val periodBox = JComboBox<YearMonth?>().apply {
+        renderer = object : DefaultListCellRenderer() {
+            val format: DateTimeFormatter = DateTimeFormatter.ofPattern("LLLL yyyy") // NON-NLS
+
+            override fun getListCellRendererComponent(
+                list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
+            ): Component = super.getListCellRendererComponent(
+                list,
+                (value as? YearMonth)?.let { format.format(it).replaceFirstChar(Char::titlecase) } ?: i18nString("history.period.all"),
+                index, isSelected, cellHasFocus
             )
+        }
+        font = uiFont("semibold.font")
+        putClientProperty("JComponent.roundRect", true)
+        addActionListener { if (!updatingPeriods) showSessions() }
+    }
 
-            for (i in 0 until columnModel.columnCount) {
-                columnModel.getColumn(i).headerRenderer = object : DefaultTableCellRenderer() {
-                    override fun getTableCellRendererComponent(
-                        table: JTable,
-                        value: Any?,
-                        isSelected: Boolean,
-                        hasFocus: Boolean,
-                        row: Int,
-                        column: Int,
-                    ): Component {
-                        val lbl = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column) as JLabel
-                        lbl.horizontalAlignment = LEFT
-                        return lbl
-                    }
+    private var updatingPeriods = false
+
+    private val clearButton = JButton(i18nString("history.clearButton.text")).apply {
+        font = uiFont("h4.font")
+        putClientProperty("JComponent.roundRect", true)
+        addActionListener { clearPeriod() }
+    }
+
+    private val sessionTable: JTable = JTable(SessionModel).apply {
+        rowSorter = TableRowSorter(SessionModel).apply {
+            sortKeys = listOf(RowSorter.SortKey(0, SortOrder.DESCENDING))
+        }
+        selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
+        selectionModel.addListSelectionListener { if (!it.valueIsAdjusting) showDetail() }
+        styleTable(this, setOf(3, 4))
+
+        columnModel.getColumn(0).apply {
+            preferredWidth = 150
+            cellRenderer = object : DefaultTableCellRenderer() {
+                override fun setValue(value: Any?) {
+                    text = (value as? Long)?.let(SessionModel::formatDate) ?: ""
                 }
             }
         }
-
-        override fun getToolTipText(event: MouseEvent): String? {
-            val row = table.rowAtPoint(event.point)
-            val col = table.columnAtPoint(event.point)
-
-            return if (table.convertColumnIndexToModel(col) == 1)
-                myTableModel.getRecord(row).path
-            else
-                super.getToolTipText(event)
+        columnModel.getColumn(1).apply {
+            preferredWidth = 120
+            cellRenderer = object : DefaultTableCellRenderer() {
+                override fun getTableCellRendererComponent(
+                    table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+                ): Component {
+                    super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
+                    val session = SessionModel.data[table.convertRowIndexToModel(row)]
+                    toolTipText = session.folder?.toString()
+                    font = uiFont("semibold.font")
+                    if (!isSelected) foreground = uiColor("grayForeground")
+                    return this
+                }
+            }
+        }
+        columnModel.getColumn(2).preferredWidth = 150
+        columnModel.getColumn(3).apply { cellRenderer = NumberRenderer(false); preferredWidth = 60 }
+        columnModel.getColumn(4).apply { cellRenderer = NumberRenderer(true); preferredWidth = 80 }
+        columnModel.getColumn(5).apply {
+            cellRenderer = ModeRenderer()
+            maxWidth = 60
+            minWidth = 60
         }
     }
 
-    @NonNls
-    private val extensionTile = Tile(getSvgIcon("file-extension.svg", 32, 32), "0", i18nString("history.tile.extension"), Color.decode("#27AE60"), width = 160)
+    private class ModeRenderer : DefaultTableCellRenderer() {
+        private val trashIcon = FontIcon.of(FontAwesomeRegular.TRASH_ALT, 16, UIManager.getColor("tile.orange"))
+        private val deleteIcon = FontIcon.of(FontAwesomeRegular.TIMES_CIRCLE, 16, UIManager.getColor("dangerColor"))
 
-    @NonNls
-    private val fileCountTile = Tile(getSvgIcon("file-set.svg", 32, 32), "0", i18nString("history.tile.files"), Color.decode("#9B59B6"), width = 160)
+        init {
+            horizontalAlignment = CENTER
+        }
 
-    @NonNls
-    private val fileSizeTile = Tile(getSvgIcon("file-size.svg", 32, 32), "0 bytes", i18nString("history.tile.fileSize"), Color.decode("#E67E22"), width = 160)
+        override fun getTableCellRendererComponent(
+            table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+        ): Component {
+            super.getTableCellRendererComponent(table, null, isSelected, false, row, column)
+            val trashed = value as Boolean
+            icon = if (trashed) trashIcon else deleteIcon
+            toolTipText = i18nString(if (trashed) "history.mode.trash" else "history.mode.deleted")
+            return this
+        }
+    }
 
-    /**
-     * Shows the statistic about the current view
-     */
-    private val tilePanel = JPanel().apply {
-        layout = GridLayout(1, 3, 10, 0)
+    private val fileTable: JTable = JTable(FileModel).apply {
+        rowHeight = 28
+        styleTable(this, setOf(1))
+        columnModel.getColumn(0).cellRenderer = object : DefaultTableCellRenderer() {
+            override fun getTableCellRendererComponent(
+                table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+            ): Component {
+                super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
+                toolTipText = FileModel.fullPath(table.convertRowIndexToModel(row))
+                return this
+            }
+        }
+        columnModel.getColumn(1).apply { cellRenderer = NumberRenderer(true); preferredWidth = 70; maxWidth = 90 }
+    }
+
+    private val detailTitle = JLabel().apply {
+        font = uiFont("h4.font")
+        foreground = uiColor("grayForeground")
+    }
+
+    private val detailSubtitle = JLabel().apply {
+        font = uiFont("small.font")
+    }
+
+    private val forgetButton = iconButton(FontAwesomeSolid.ERASER, i18nString("history.forget")) { forgetSelected() }
+
+    private val detailPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill][]", "[][]6[grow, fill]")).apply { // NON-NLS
         isOpaque = false
-        add(fileCountTile)
-        add(fileSizeTile)
-        add(extensionTile)
+        border = MatteBorder(0, 1, 0, 0, UIManager.getColor("Card.borderColor"))
+        add(detailTitle)
+        add(forgetButton, "wrap") // NON-NLS
+        add(detailSubtitle, "span, wrap") // NON-NLS
+        add(cardScrollPane(fileTable), "span") // NON-NLS
+    }
+
+    private val emptyLabel = JLabel(i18nString("history.empty")).apply {
+        horizontalAlignment = SwingConstants.CENTER
+        horizontalTextPosition = SwingConstants.CENTER
+        verticalTextPosition = SwingConstants.BOTTOM
+        iconTextGap = 12
+        font = uiFont("large.font")
+        icon = FontIcon.of(FontAwesomeRegular.CLOCK, 40, UIManager.getColor("Bar.trackColor"))
+    }
+
+    private val body = JPanel(CardLayout()).apply {
+        isOpaque = false
+        JPanel(MigLayout("insets 0, fill", "[grow, fill]10[320!, fill]", "[grow, fill]")).apply { // NON-NLS
+            isOpaque = false
+            add(cardScrollPane(sessionTable))
+            add(detailPanel)
+        }.let { add(it, "table") } // NON-NLS
+        add(emptyLabel, "empty") // NON-NLS
     }
 
     init {
-        isOpaque
-        layout = MigLayout("insets 20 20 10 20", "[grow, fill]") // NON-NLS
+        layout = MigLayout("insets 18 20 18 20, fill", "[grow, fill]", "[]14[grow, fill]") // NON-NLS
 
-        val clearHistoryButton = JButton().apply {
-            text = i18nString("history.clearButton.text")
-            addActionListener { clearHistory() }
-        }
-
-        val filterPanel = JPanel().apply {
+        JPanel(GridLayout(1, 3, 10, 0)).apply {
             isOpaque = false
-            layout = MigLayout("", "[][][][fill, grow][right]") // NON-NLS
+            add(sessionsTile)
+            add(filesTile)
+            add(sizeTile)
+        }.let { add(it, "wrap") } // NON-NLS
 
-            add(JLabel(i18nString("history.yearLabel.text")).apply { horizontalAlignment = SwingConstants.CENTER })
-            add(JLabel(i18nString("history.monthLabel.text")).apply { horizontalAlignment = SwingConstants.CENTER })
-            add(JLabel(i18nString("history.dayLabel.text")).apply { horizontalAlignment = SwingConstants.CENTER }, "wrap") // NON-NLS
-
-            add(year)
-            add(month)
-            add(day) // NON-NLS
-            add(clearHistoryButton, "cell 4 1") // NON-NLS
-        }
-
-        add(tilePanel, "span, growx, wrap") // NON-NLS
-        Card(BorderLayout()).apply {
-            border = EmptyBorder(8, 8, 8, 8)
-            add(JScrollPane(table).apply {
-                border = BorderFactory.createEmptyBorder()
-                viewport.background = UIManager.getColor("Card.background")
-            })
-        }.let { add(it, "gapy 14, span 4, growx, growy, wrap") } // NON-NLS
-        add(filterPanel, "span") // NON-NLS
-
-        table.columnModel.getColumn(4).cellRenderer = TrashCellRenderer()
-    }
-
-    /**
-     * Shows the records matching the selected year, month and day
-     */
-    fun reload() {
-        val y = year.selectedItem
-        val m = month.selectedItem
-        val d = day.selectedItem
-
-        val shown = if (y == null || m == null || d == null) emptyList()
-        else records
-            .filter { it.date.year == y && it.date.monthValue == m && (d == Int.MIN_VALUE || it.date.dayOfMonth == d) }
-            .sortedByDescending { it.extension }
-
-        myTableModel.setData(shown)
-        fileSizeTile.setText(shown.sumOf { it.size }.getFormattedSize())
-        fileCountTile.setText(shown.size.toString())
-        extensionTile.setText(shown.distinctBy { it.extension }.count().toString())
-    }
-
-    @Suppress("HardCodedStringLiteral")
-    override fun getPreferences(): Properties {
-        val properties = Properties()
-
-        for (i in 0 until table.columnCount) {
-            properties.setProperty("history.table.column.$i.name", table.model.getColumnName(i))
-            properties.setProperty("history.table.column.$i.width", table.columnModel.getColumn(i).width.toString())
-            properties.setProperty("history.table.column.$i.preferred-width", table.columnModel.getColumn(i).preferredWidth.toString())
-        }
-
-        return properties
-    }
-
-    @Suppress("HardCodedStringLiteral")
-    override fun injectPreferences(properties: Properties) {
-        for (i in 0 until table.columnCount) {
-            if (properties.containsKey("history.table.column.$i.preferred-width"))
-                table.columnModel.getColumn(i).preferredWidth = properties.getProperty("history.table.column.$i.preferred-width").toInt()
-
-            if (properties.containsKey("history.table.column.$i.width"))
-                table.columnModel.getColumn(i).width = properties.getProperty("history.table.column.$i.width").toInt()
-        }
-    }
-
-    override fun onHide() {
-        myTableModel.clear()
+        Card(MigLayout("insets 12 4 4 4, fill", "[grow, fill]", "[][grow, fill]")).apply { // NON-NLS
+            JPanel(MigLayout("insets 0 12 0 12, fill", "[]10[][grow][]", "[center]")).apply { // NON-NLS
+                isOpaque = false
+                add(JLabel(i18nString("history.periodLabel")).apply {
+                    font = uiFont("h3.font")
+                    foreground = uiColor("grayForeground")
+                })
+                add(periodBox)
+                add(JLabel(), "growx") // NON-NLS
+                add(clearButton)
+            }.let { add(it, "growx, wrap") } // NON-NLS
+            add(body, "grow, gapy 8") // NON-NLS
+        }.let { add(it) }
     }
 
     override fun onShow() {
-        records = try {
+        val records = try {
             HistoryStore.readAll()
         } catch (e: IOException) {
-            Logger.error(e, "Cannot read the deletion history")
+            Logger.error(e, "Cannot read the deletion history") // NON-NLS
             emptyList()
         }
 
-        org.mth.execute {
-            updateYearBox()
-            updateMonthBox()
-            updateDayBox()
-        }
-
-        reload()
+        sessions = records.groupBy { it.timestamp }.map { (ts, recs) -> Session(ts, recs) }.sortedByDescending { it.timestamp }
+        updatePeriods()
+        showSessions()
     }
 
-    @Suppress("HardCodedStringLiteral", "RECEIVER_NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
-    private fun clearHistory() {
-        if (year.selectedItem == null || month.selectedItem == null)
+    override fun onHide() {
+        sessions = emptyList()
+        SessionModel.data = emptyList()
+        FileModel.session = null
+    }
+
+    /**
+     * Fills the period box with "all" and the months having a cleaning, keeping the selection when possible
+     */
+    private fun updatePeriods() {
+        val selected = periodBox.selectedItem as? YearMonth
+
+        updatingPeriods = true
+        try {
+            val months = sessions.map { it.month }.distinct().sortedDescending()
+            periodBox.model = DefaultComboBoxModel<YearMonth?>((listOf<YearMonth?>(null) + months).toTypedArray())
+            periodBox.selectedItem = if (selected in months) selected else null
+        } finally {
+            updatingPeriods = false
+        }
+    }
+
+    private fun shownSessions(): List<Session> {
+        val period = periodBox.selectedItem as? YearMonth
+        return if (period == null) sessions else sessions.filter { it.month == period }
+    }
+
+    private fun showSessions() {
+        val shown = shownSessions()
+        SessionModel.data = shown
+
+        sessionsTile.setText("%,d".format(shown.size))
+        filesTile.setText("%,d".format(shown.sumOf { it.records.size }))
+        sizeTile.setText(shown.sumOf { it.size }.getFormattedSize())
+        clearButton.isEnabled = shown.isNotEmpty()
+
+        (body.layout as CardLayout).show(body, if (shown.isEmpty()) "empty" else "table") // NON-NLS
+        if (sessionTable.rowCount > 0) sessionTable.setRowSelectionInterval(0, 0) else showDetail()
+    }
+
+    private fun selectedSession(): Session? {
+        val view = sessionTable.selectedRow
+        if (view < 0 || view >= sessionTable.rowCount) return null
+        val model = runCatching { sessionTable.convertRowIndexToModel(view) }.getOrNull() ?: return null
+        return SessionModel.data.getOrNull(model)
+    }
+
+    private fun showDetail() {
+        val session = selectedSession()
+        FileModel.session = session
+        forgetButton.isEnabled = session != null
+
+        if (session == null) {
+            detailTitle.text = i18nString("preview.title")
+            detailSubtitle.text = null
+        } else {
+            detailTitle.text = session.folder?.name ?: i18nString("preview.title")
+            detailTitle.toolTipText = session.folder?.toString()
+            detailSubtitle.text = i18nString(if (session.trashed) "history.detail.trash" else "history.detail.deleted")
+                .format(session.records.size, SessionModel.formatDate(session.timestamp))
+        }
+    }
+
+    private fun clearPeriod() {
+        val shown = shownSessions()
+        if (shown.isEmpty()) return
+
+        val period = periodBox.selectedItem as? YearMonth
+        val message = if (period == null) i18nString("history.confirmClear.all")
+        else i18nString("history.confirmClear.period").format(periodBox.renderer.let {
+            (it.getListCellRendererComponent(JList(), period, -1, false, false) as JLabel).text
+        })
+
+        if (JOptionPane.showConfirmDialog(FRAME, message, i18nString("app.name"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
             return
 
-        val choice = JOptionPane.showConfirmDialog(
-            FRAME,
-            "Are you sure to clear the current history view?",
-            i18nString("app.name"),
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.QUESTION_MESSAGE
-        )
+        forget(shown.map { it.timestamp }.toSet())
+    }
 
-        if (choice != JOptionPane.YES_OPTION) return
+    private fun forgetSelected() {
+        selectedSession()?.let { forget(setOf(it.timestamp)) }
+    }
 
-        val y = year.selectedItem
-        val m = month.selectedItem
-        val d = day.selectedItem
-
+    /**
+     * Removes the given cleanings from the history file (the files themselves are not touched)
+     */
+    private fun forget(timestamps: Set<Long>) {
         try {
-            val removed = HistoryStore.removeIf {
-                it.date.year == y && it.date.monthValue == m && (d == Int.MIN_VALUE || it.date.dayOfMonth == d)
-            }
-            Logger.debug { "Removed history records: $removed" }
+            val removed = HistoryStore.removeIf { it.timestamp in timestamps }
+            Logger.debug { "Removed history records: $removed" } // NON-NLS
         } catch (e: IOException) {
-            Logger.error(e, "Cannot clear the deletion history")
+            Logger.error(e, "Cannot update the deletion history") // NON-NLS
         }
-
-        // todo maintain the current selected year, month and select the nearest day (or ALL)
-        // update the view
         onShow()
-    }
-
-    @Suppress("HardCodedStringLiteral")
-    private fun updateYearBox() {
-        year.removeItemListener(this)
-        year.removeAllItems()
-
-        records.map { it.date.year }.distinct().sortedDescending().forEach { year.addItem(it) }
-
-        if (year.itemCount > 0) {
-            year.selectedIndex = 0
-        }
-
-        year.addItemListener(this)
-    }
-
-    @Suppress("HardCodedStringLiteral")
-    private fun updateDayBox() {
-        if (year.selectedItem == null || month.selectedItem == null) {
-            day.removeAllItems()
-            Logger.debug { "Nothing to do" }
-        } else {
-            day.removeItemListener(this)
-            day.removeAllItems()
-            day.addItem(Int.MIN_VALUE)
-
-            records.asSequence()
-                .filter { it.date.year == year.selectedItem && it.date.monthValue == month.selectedItem }
-                .map { it.date.dayOfMonth }
-                .distinct()
-                .sortedDescending()
-                .forEach { day.addItem(it) }
-
-            day.selectedIndex = 0
-            day.addItemListener(this)
-        }
-    }
-
-    @Suppress("HardCodedStringLiteral")
-    private fun updateMonthBox() {
-        if (year.selectedItem == null) {
-            month.removeAllItems()
-            Logger.debug { "No year selected" }
-        } else {
-            month.removeItemListener(this)
-            month.removeAllItems()
-
-            records.asSequence()
-                .filter { it.date.year == year.selectedItem }
-                .map { it.date.monthValue }
-                .distinct()
-                .sortedDescending()
-                .forEach { month.addItem(it) }
-
-            month.selectedIndex = 0
-            month.addItemListener(this)
-        }
-    }
-
-    override fun itemStateChanged(e: ItemEvent) {
-        if (e.stateChange == ItemEvent.SELECTED)
-            if (e.source == month) {
-                updateDayBox()
-                reload()
-            } else if (e.source == year) {
-                updateMonthBox()
-                updateDayBox()
-                reload()
-            } else if (e.source == day) {
-                reload()
-            }
-    }
-
-    private class TrashCellRenderer : DefaultTableCellRenderer() {
-        val trashIcon: FontIcon = FontIcon.of(FontAwesomeRegular.TRASH_ALT, 18, Color.decode("#ff8531")) // NON-NLS
-        val deletionIcon: FontIcon = FontIcon.of(FontAwesomeRegular.TIMES_CIRCLE, 18, Color.decode("#bc5090")) // NON-NLS
-
-        override fun getTableCellRendererComponent(
-            table: JTable,
-            value: Any,
-            isSelected: Boolean,
-            hasFocus: Boolean,
-            row: Int,
-            column: Int,
-        ): Component {
-            val lbl = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column) as JLabel
-            lbl.text = null
-            lbl.horizontalAlignment = LEFT
-
-            if (value is Boolean)
-                if (value)
-                    lbl.icon = trashIcon
-                else
-                    lbl.icon = deletionIcon
-            return lbl
-        }
-    }
-
-    private class TableModel : AbstractTableModel() {
-        val formatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
-        val columns = i18nString("history.columnNames").split(',').map { it.trim() }.toTypedArray()
-        val data = mutableListOf<DeletionRecord>()
-
-        fun clear() = data.clear()
-
-        fun getRecord(row: Int): DeletionRecord = data[row]
-
-        fun setData(records: Collection<DeletionRecord>) {
-            data.clear()
-            data.addAll(records)
-            fireTableDataChanged()
-        }
-
-        override fun getRowCount(): Int = data.size
-
-        override fun getColumnCount(): Int = columns.size
-
-        override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
-            return when (columnIndex) {
-                0 -> formatter.format(data[rowIndex].date)
-                1 -> Path(data[rowIndex].path).name
-                2 -> data[rowIndex].extension.uppercase()
-                3 -> data[rowIndex].size.getFormattedSize()
-                4 -> data[rowIndex].trashed
-                else -> ""
-            }
-        }
-
-        override fun getColumnName(column: Int) = columns[column].uppercase()
     }
 }

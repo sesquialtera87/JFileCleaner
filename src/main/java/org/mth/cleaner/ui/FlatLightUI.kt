@@ -63,12 +63,6 @@ import javax.swing.table.TableRowSorter
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.extension
 
-/**
- * Font and colour from the look and feel, as non-UIResource values: they survive [SwingUtilities.updateComponentTreeUI].
- */
-private fun uiFont(key: String): Font = FlatUIUtils.nonUIResource(UIManager.getFont(key))
-
-private fun uiColor(key: String): Color = FlatUIUtils.nonUIResource(UIManager.getColor(key))
 
 @Suppress("JavaIoSerializableObjectMustHaveReadResolve")
 class FlatLightUI : JFrame() {
@@ -244,23 +238,6 @@ class FlatLightUI : JFrame() {
         }
     }
 
-    /**
-     * Right aligned numbers; sizes are formatted
-     */
-    private class NumberRenderer(private val isSize: Boolean) : DefaultTableCellRenderer() {
-        init {
-            horizontalAlignment = RIGHT
-        }
-
-        override fun getTableCellRendererComponent(
-            table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
-        ): Component {
-            super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
-            border = EmptyBorder(0, 0, 0, 12)
-            text = if (isSize) (value as Long).getFormattedSize() else "%,d".format(value as Int)
-            return this
-        }
-    }
 
     /**
      * A bar showing how much of the total size belongs to the extension
@@ -767,12 +744,6 @@ class FlatLightUI : JFrame() {
         )
     }
 
-    private fun iconButton(icon: FontAwesomeSolid, tooltip: String, action: () -> Unit) = JButton().apply {
-        this.icon = FontIcon.of(icon, 14, UIManager.getColor("primaryForeground"))
-        toolTipText = tooltip
-        putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON)
-        addActionListener { action() }
-    }
 
     /**
      * Reads the profile files again, keeping the selected profile when it still exists
@@ -802,29 +773,6 @@ class FlatLightUI : JFrame() {
 
     private fun String.escapeHtml() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") // NON-NLS
 
-    /**
-     * Flat header: no column separators, one bottom line, numeric columns ([numeric], model indexes) aligned to the right
-     */
-    private fun styleHeader(table: JTable, numeric: Set<Int>) {
-        val defaultHeaderRenderer = table.tableHeader.defaultRenderer
-        table.tableHeader.defaultRenderer = TableCellRenderer { t, value, isSelected, hasFocus, row, column ->
-            defaultHeaderRenderer.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column).apply {
-                if (this is JLabel) {
-                    val isNumeric = t.convertColumnIndexToModel(column) in numeric
-                    horizontalAlignment = if (isNumeric) SwingConstants.RIGHT else SwingConstants.LEFT
-                    horizontalTextPosition = SwingConstants.LEADING
-                    border = BorderFactory.createCompoundBorder(
-                        MatteBorder(0, 0, 1, 0, UIManager.getColor("Card.borderColor")),
-                        EmptyBorder(0, if (isNumeric) 0 else 4, 0, if (isNumeric) 12 else 0)
-                    )
-                }
-            }
-        }
-        table.tableHeader.putClientProperty(
-            FlatClientProperties.STYLE,
-            "separatorColor: \$Card.background; bottomSeparatorColor: \$Card.background; background: \$Card.background"
-        )
-    }
 
     /**
      * Shows in the preview the files of the rule selected in the main table
