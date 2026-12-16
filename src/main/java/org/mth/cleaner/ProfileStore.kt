@@ -43,8 +43,10 @@ import kotlin.io.path.nameWithoutExtension
  * patterns=*.aux, *.log, *.synctex.gz
  * ```
  *
- * - `patterns` (required): comma separated, each one `*` followed by a suffix, e.g. `*.aux` or `*-blx.bib`
- * - `source` (optional): extension of the file that must exist next to a match, with the same base name
+ * - `patterns` (required): comma separated, each one `*` followed by a suffix, e.g. `*.aux` or `*-blx.bib`,
+ *   or a whole file name, e.g. `Thumbs.db`
+ * - `source` (optional): extension of the file that must exist next to a match, with the same base name;
+ *   it does not apply to whole file names
  * - `name` (optional, default: the file name), also translated as `name_<language>`, e.g. `name_it`
  * - `preselect` (optional, default `true`)
  *
@@ -142,13 +144,18 @@ object ProfileStore {
         if (patterns.isEmpty()) throw ProfileException(message("noPatterns"))
 
         val rules = patterns.map { pattern ->
+            val exact = !pattern.startsWith("*")
             val suffix = pattern.removePrefix("*")
-            if (!pattern.startsWith("*") || suffix.isEmpty() || suffix.any { it in "*?/\\" })
+            if (suffix.isEmpty() || suffix.any { it in "*?/\\" })
                 throw ProfileException(message("pattern", pattern))
-            if (source != null && suffix.equals(".$source", ignoreCase = true))
-                throw ProfileException(message("matchesSource", pattern))
-            Rule(suffix.lowercase(), source)
-        }.distinct()
+            if (exact)
+                Rule(suffix.lowercase(), exact = true, label = suffix)
+            else {
+                if (source != null && suffix.equals(".$source", ignoreCase = true))
+                    throw ProfileException(message("matchesSource", pattern))
+                Rule(suffix.lowercase(), source)
+            }
+        }.distinctBy { it.exact to it.suffix }
 
         // a translated name, e.g. name_it, wins over the plain one
         val name = sequenceOf("name_${Locale.getDefault().language}", "name")

@@ -1,2 +1,6 @@
 # Built-in profiles: copied into the user profile folder when missing
+backups
 latex
+lilypond
+python
+system

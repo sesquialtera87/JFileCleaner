@@ -33,12 +33,14 @@ import kotlin.io.path.extension
 import kotlin.io.path.name
 
 /**
- * Selects the files whose name ends with [suffix] (case-insensitive).
+ * Selects the files whose name ends with [suffix] (case-insensitive), or, if [exact], the files named [suffix].
  *
  * If [source] is given, a file `X<suffix>` matches only when `X.<source>` exists in the same folder:
- * e.g. `main.aux` is removed only if `main.tex` is there.
+ * e.g. `main.aux` is removed only if `main.tex` is there. It never applies to exact names.
+ *
+ * [label] is what the user sees: the pattern as written, without the `*`.
  */
-data class Rule(val suffix: String, val source: String? = null)
+data class Rule(val suffix: String, val source: String? = null, val exact: Boolean = false, val label: String = suffix)
 
 /**
  * A file selected by a rule, with its size at scan time
@@ -79,7 +81,7 @@ object AllExtensions : Profile {
 }
 
 /**
- * A fixed set of rules; when more rules match, the longest suffix wins
+ * A fixed set of rules; an exact name wins over a suffix, and when more suffixes match, the longest wins
  */
 class RuleProfile(
     override val id: String,
@@ -90,10 +92,14 @@ class RuleProfile(
 
     val rules = rules.sortedByDescending { it.suffix.length }
 
+    private val exactNames = rules.filter { it.exact }.associateBy { it.suffix }
+    private val suffixes = this.rules.filterNot { it.exact }
+
     override fun match(file: Path): Rule? {
         val name = file.name
         val lower = name.lowercase()
-        val rule = rules.firstOrNull { lower.endsWith(it.suffix) && lower.length > it.suffix.length } ?: return null
+        exactNames[lower]?.let { return it }
+        val rule = suffixes.firstOrNull { lower.endsWith(it.suffix) && lower.length > it.suffix.length } ?: return null
 
         if (rule.source != null) {
             val stem = name.substring(0, name.length - rule.suffix.length)
@@ -138,5 +144,5 @@ fun scanFolder(root: Path, recursive: Boolean, profile: Profile, cancelled: () -
         }
     }
 
-    return matches.map { (rule, files) -> RuleMatch(rule, files.sortedBy { it.path }) }.sortedBy { it.rule.suffix }
+    return matches.map { (rule, files) -> RuleMatch(rule, files.sortedBy { it.path }) }.sortedBy { it.rule.label.lowercase() }
 }

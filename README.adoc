@@ -20,7 +20,13 @@ Only two simple options are implemented.
 * *Recurse in subfolders* With this option the deletion process go down into every subdirectory, searching for the selected extensions and deleting them.
 
 == Cleaning profiles
-A profile decides which files are offered for deletion. _All extensions_ lists every extension found in the folder; the other profiles are read from the `.properties` files in `~/.mthApp/JFC/profiles`, one profile per file. The built-in profiles (currently _LaTeX auxiliary files_) are copied there when missing, so they can be freely edited.
+A profile decides which files are offered for deletion. _All extensions_ lists every extension found in the folder; the other profiles are read from the `.properties` files in `~/.mthApp/JFC/profiles`, one profile per file. The built-in profiles are copied there when missing, so they can be freely edited:
+
+* _LaTeX auxiliary files_: `.aux`, `.log`, `.toc`, `.synctex.gz`, … next to a `.tex` file with the same name
+* _LilyPond output_: MIDI, PostScript and preview files next to a `.ly` file with the same name
+* _Python bytecode_: `.pyc` and `.pyo` files
+* _System clutter_: `.DS_Store`, `Thumbs.db` and the other thumbnail caches
+* _Backups and temporary files_: `*~`, `.bak`, `.orig`, `.swp`, `.tmp`, …; nothing is preselected
 
 [source,properties]
 ----
@@ -31,8 +37,8 @@ patterns=*.aux, *.log, *.toc, \
          *.synctex.gz, *-blx.bib
 ----
 
-* `patterns` (required): comma separated, each one `*` followed by a suffix
-* `source` (optional): a file matches only if a file with the same base name and this extension is next to it, e.g. `main.aux` only if `main.tex` exists
+* `patterns` (required): comma separated, each one `*` followed by a suffix (`*.aux`), or a whole file name (`Thumbs.db`)
+* `source` (optional): a file matches only if a file with the same base name and this extension is next to it, e.g. `main.aux` only if `main.tex` exists; it does not apply to whole file names
 * `preselect` (optional, default `true`): select the matching rules right after a scan
 * `name` (optional, default: the file name): the name shown in the application; `name_it`, `name_de`, … give it in other languages
 

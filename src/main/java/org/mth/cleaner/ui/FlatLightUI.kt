@@ -227,7 +227,7 @@ class FlatLightUI : JFrame() {
             table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
         ): Component {
             val rule = value as Rule
-            super.getTableCellRendererComponent(table, rule.suffix, isSelected, false, row, column)
+            super.getTableCellRendererComponent(table, rule.label, isSelected, false, row, column)
             border = EmptyBorder(0, 4, 0, 0)
             iconTextGap = 10
             icon = iconCache[rule.suffix]
@@ -493,7 +493,7 @@ class FlatLightUI : JFrame() {
         rowSorter = TableRowSorter(ruleModel).apply {
             setSortable(0, false)
             setSortable(4, false)
-            setComparator(1, compareBy<Rule> { it.suffix })
+            setComparator(1, compareBy<Rule> { it.label.lowercase() })
         }
         selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
         selectionModel.addListSelectionListener { if (!it.valueIsAdjusting) updatePreview() }
@@ -837,7 +837,7 @@ class FlatLightUI : JFrame() {
             previewTitle.text = i18nString("preview.title")
             previewSubtitle.text = i18nString("preview.empty")
         } else {
-            previewTitle.text = row.rule.suffix
+            previewTitle.text = row.rule.label
             val count = i18nCount("preview.count", ruleModel.included(row).size).format(ruleModel.included(row).size, row.files.size)
             val condition = row.rule.source?.let { i18nString("rule.requiresSource").format(it) }
             previewSubtitle.text = if (condition == null) count else "<html>$count<br>$condition</html>" // NON-NLS
