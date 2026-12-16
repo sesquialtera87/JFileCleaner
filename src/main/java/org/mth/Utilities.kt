@@ -53,19 +53,13 @@ fun Long.getFormattedSize(): String {
     if (this < 1024)
         return "$this bytes"
 
-    var S = this / 1024
-
-    if (S < 1024)
-        return "$S KB"
-
-    S = S / 1024
-
-    if (S < 1024)
-        return "$S MB"
-
-    S = S / 1024
-
-    return "$S GB"
+    var size = this / 1024.0
+    for (unit in arrayOf("KB", "MB", "GB")) {
+        if (size < 1024 || unit == "GB")
+            return if (size < 10) "%.1f %s".format(size, unit) else "%.0f %s".format(size, unit)
+        size /= 1024
+    }
+    return "$this bytes"
 }
 
 @Suppress("HardCodedStringLiteral")

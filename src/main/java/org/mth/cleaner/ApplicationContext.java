@@ -32,7 +32,6 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.mth.cleaner.ui.FlatLightUI;
 import org.mth.cleaner.ui.PathChronologyItem;
-import org.mth.sqlite.MyBatisHelperKt;
 import org.tinylog.Logger;
 
 import javax.swing.*;
@@ -183,14 +182,12 @@ public class ApplicationContext {
     public static void main(String[] args) {
         //        UtilitiesKt.createRandomFiles(5, Path.of("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\file_test"), 1);
 
-        MyBatisHelperKt.connectToHistoryDatabase();
-
         setuLaf();
 
         var preferences = loadPreferences();
 
-        var width = Integer.parseInt(preferences.getProperty("frame.width", "720"));
-        var height = Integer.parseInt(preferences.getProperty("frame.height", "500"));
+        var width = Integer.parseInt(preferences.getProperty("frame.width", "980"));
+        var height = Integer.parseInt(preferences.getProperty("frame.height", "660"));
 
         var frame = new FlatLightUI();
         frame.setPreferredSize(new Dimension(width, height));

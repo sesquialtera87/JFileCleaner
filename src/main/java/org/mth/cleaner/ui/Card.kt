@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mattia Marelli
+ * Copyright (c) 2026 Mattia Marelli
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -23,21 +23,34 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package org.mth.sqlite;
+package org.mth.cleaner.ui
 
-public class DeletionRecord {
+import java.awt.*
+import javax.swing.JPanel
+import javax.swing.UIManager
+import javax.swing.border.EmptyBorder
 
-    public DeletionRecord(String extension, String path, String timestamp, byte trashed, long size) {
-        this.extension = extension;
-        this.path = path;
-        this.timestamp = timestamp;
-        this.trashed = trashed;
-        this.size = size;
+/**
+ * A white panel with rounded corners and a subtle border, the building block of the dashboard.
+ */
+open class Card(layout: LayoutManager = BorderLayout(), private val arc: Int = 16) : JPanel(layout) {
+
+    init {
+        isOpaque = false
+        border = EmptyBorder(14, 16, 14, 16)
     }
 
-    public String extension;
-    public String path;
-    public String timestamp;
-    public byte trashed;
-    public long size;
+    override fun paintComponent(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.color = UIManager.getColor("Card.background") ?: Color.WHITE
+            g2.fillRoundRect(0, 0, width - 1, height - 1, arc, arc)
+            g2.color = UIManager.getColor("Card.borderColor") ?: Color(0, 0, 0, 24)
+            g2.drawRoundRect(0, 0, width - 1, height - 1, arc, arc)
+        } finally {
+            g2.dispose()
+        }
+        super.paintComponent(g)
+    }
 }

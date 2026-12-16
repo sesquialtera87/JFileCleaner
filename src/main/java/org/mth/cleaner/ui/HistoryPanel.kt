@@ -32,27 +32,27 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeRegular
 import org.kordamp.ikonli.swing.FontIcon
 import org.mth.cleaner.ApplicationContext.*
 import org.mth.getFormattedSize
-import org.mth.sqlite.DeletionRecord
-import org.mth.sqlite.openSession
+import org.mth.history.DeletionRecord
+import org.mth.history.HistoryStore
 import org.tinylog.Logger
 import java.awt.Color
 import java.awt.Component
+import java.awt.BorderLayout
 import java.awt.GridLayout
 import java.awt.event.ItemEvent
 import java.awt.event.ItemListener
 import java.awt.event.MouseEvent
-import java.time.Instant
 import java.time.Month
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.*
 import javax.swing.*
+import javax.swing.border.EmptyBorder
 import javax.swing.table.AbstractTableModel
 import javax.swing.table.DefaultTableCellRenderer
 import kotlin.io.path.Path
 import kotlin.io.path.name
-import kotlin.system.measureTimeMillis
+import java.io.IOException
 
 class HistoryPanel : Drawer.Scene(), ItemListener {
 
@@ -60,6 +60,11 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
      * The model of the history table
      */
     private val myTableModel = TableModel()
+
+    /**
+     * All the records of the history, loaded when the panel is shown
+     */
+    private var records: List<DeletionRecord> = emptyList()
 
     /**
      * The [JComboBox] for year filtering
@@ -122,6 +127,11 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
     private val table: JTable = object : JTable(myTableModel) {
         init {
             selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
+            showVerticalLines = false
+            tableHeader.putClientProperty(
+                FlatClientProperties.STYLE,
+                "separatorColor: \$Card.background; bottomSeparatorColor: \$Card.borderColor; background: \$Card.background"
+            )
 
             for (i in 0 until columnModel.columnCount) {
                 columnModel.getColumn(i).headerRenderer = object : DefaultTableCellRenderer() {
@@ -165,7 +175,8 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
      * Shows the statistic about the current view
      */
     private val tilePanel = JPanel().apply {
-        layout = GridLayout(1, 3, 8, 0)
+        layout = GridLayout(1, 3, 10, 0)
+        isOpaque = false
         add(fileCountTile)
         add(fileSizeTile)
         add(extensionTile)
@@ -195,14 +206,35 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
         }
 
         add(tilePanel, "span, growx, wrap") // NON-NLS
-        add(JScrollPane(table), "gapy 15, span 4, growx, growy, wrap") // NON-NLS
+        Card(BorderLayout()).apply {
+            border = EmptyBorder(8, 8, 8, 8)
+            add(JScrollPane(table).apply {
+                border = BorderFactory.createEmptyBorder()
+                viewport.background = UIManager.getColor("Card.background")
+            })
+        }.let { add(it, "gapy 14, span 4, growx, growy, wrap") } // NON-NLS
         add(filterPanel, "span") // NON-NLS
 
         table.columnModel.getColumn(4).cellRenderer = TrashCellRenderer()
     }
 
+    /**
+     * Shows the records matching the selected year, month and day
+     */
     fun reload() {
-        jobExecutor.submit(HistoryLoader())
+        val y = year.selectedItem
+        val m = month.selectedItem
+        val d = day.selectedItem
+
+        val shown = if (y == null || m == null || d == null) emptyList()
+        else records
+            .filter { it.date.year == y && it.date.monthValue == m && (d == Int.MIN_VALUE || it.date.dayOfMonth == d) }
+            .sortedByDescending { it.extension }
+
+        myTableModel.setData(shown)
+        fileSizeTile.setText(shown.sumOf { it.size }.getFormattedSize())
+        fileCountTile.setText(shown.size.toString())
+        extensionTile.setText(shown.distinctBy { it.extension }.count().toString())
     }
 
     @Suppress("HardCodedStringLiteral")
@@ -234,6 +266,13 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
     }
 
     override fun onShow() {
+        records = try {
+            HistoryStore.readAll()
+        } catch (e: IOException) {
+            Logger.error(e, "Cannot read the deletion history")
+            emptyList()
+        }
+
         org.mth.execute {
             updateYearBox()
             updateMonthBox()
@@ -258,35 +297,22 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
 
         if (choice != JOptionPane.YES_OPTION) return
 
-        with(openSession()) {
-            if (day.selectedItem != Int.MIN_VALUE) {
-                val params = mapOf(
-                    "year" to year.selectedItem.toString(),
-                    "month" to "%02d".format(month.selectedItem), // strftime function of SQLITE get always two digits for month and day...
-                    "day" to "%02d".format(day.selectedItem),
-                )
-                val rows = delete("delete-by-day", params)
+        val y = year.selectedItem
+        val m = month.selectedItem
+        val d = day.selectedItem
 
-                Logger.debug { "Deletion parameters: $params" }
-                Logger.debug { "Deleted lines: $rows" }
-            } else {
-                val params = mapOf(
-                    "year" to year.selectedItem.toString(),
-                    "month" to "%02d".format(month.selectedItem),
-                )
-                val rows = delete("delete-by-month", params)
-
-                Logger.debug { "Deletion parameters: $params" }
-                Logger.debug { "Deleted lines: $rows" }
+        try {
+            val removed = HistoryStore.removeIf {
+                it.date.year == y && it.date.monthValue == m && (d == Int.MIN_VALUE || it.date.dayOfMonth == d)
             }
-
-            commit()
-            close()
-
-            // todo maintain the current selected year, month and select the nearest day (or ALL)
-            // update the view
-            onShow()
+            Logger.debug { "Removed history records: $removed" }
+        } catch (e: IOException) {
+            Logger.error(e, "Cannot clear the deletion history")
         }
+
+        // todo maintain the current selected year, month and select the nearest day (or ALL)
+        // update the view
+        onShow()
     }
 
     @Suppress("HardCodedStringLiteral")
@@ -294,14 +320,10 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
         year.removeItemListener(this)
         year.removeAllItems()
 
-        with(openSession()) {
-            selectList<Int>("get-years").forEach { year.addItem(it) }
+        records.map { it.date.year }.distinct().sortedDescending().forEach { year.addItem(it) }
 
-            if (year.itemCount > 0) {
-                year.selectedIndex = 0
-            }
-
-            close()
+        if (year.itemCount > 0) {
+            year.selectedIndex = 0
         }
 
         year.addItemListener(this)
@@ -317,11 +339,12 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
             day.removeAllItems()
             day.addItem(Int.MIN_VALUE)
 
-            with(openSession()) {
-                val parameters = mapOf("year" to year.selectedItem, "month" to month.selectedItem)
-                selectList<Int>("get-days-in-month", parameters).forEach { day.addItem(it) }
-                close()
-            }
+            records.asSequence()
+                .filter { it.date.year == year.selectedItem && it.date.monthValue == month.selectedItem }
+                .map { it.date.dayOfMonth }
+                .distinct()
+                .sortedDescending()
+                .forEach { day.addItem(it) }
 
             day.selectedIndex = 0
             day.addItemListener(this)
@@ -337,12 +360,12 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
             month.removeItemListener(this)
             month.removeAllItems()
 
-            with(openSession()) {
-                selectList<Int>("get-months-for-year", year.selectedItem).forEach {
-                    month.addItem(it)
-                }
-                close()
-            }
+            records.asSequence()
+                .filter { it.date.year == year.selectedItem }
+                .map { it.date.monthValue }
+                .distinct()
+                .sortedDescending()
+                .forEach { month.addItem(it) }
 
             month.selectedIndex = 0
             month.addItemListener(this)
@@ -379,8 +402,8 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
             lbl.text = null
             lbl.horizontalAlignment = LEFT
 
-            if (value is Number)
-                if (value.toInt() == 1)
+            if (value is Boolean)
+                if (value)
                     lbl.icon = trashIcon
                 else
                     lbl.icon = deletionIcon
@@ -409,7 +432,7 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
 
         override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
             return when (columnIndex) {
-                0 -> formatter.format(Instant.ofEpochMilli(data[rowIndex].timestamp.toLong()).atZone(ZoneId.systemDefault()))
+                0 -> formatter.format(data[rowIndex].date)
                 1 -> Path(data[rowIndex].path).name
                 2 -> data[rowIndex].extension.uppercase()
                 3 -> data[rowIndex].size.getFormattedSize()
@@ -419,41 +442,5 @@ class HistoryPanel : Drawer.Scene(), ItemListener {
         }
 
         override fun getColumnName(column: Int) = columns[column].uppercase()
-    }
-
-    @Suppress("HardCodedStringLiteral")
-    private inner class HistoryLoader : SwingWorker<Void, Void>() {
-        val records = ArrayList<DeletionRecord>()
-
-        override fun doInBackground(): Void? {
-            if (year.selectedItem == null || month.selectedItem == null || day.selectedItem == null)
-                return null
-
-            openSession().run {
-                Logger.debug { "Loading history..." }
-                val millis = measureTimeMillis {
-                    if (day.selectedItem == Int.MIN_VALUE) {
-                        val parameter = mapOf("year" to year.selectedItem, "month" to month.selectedItem)
-                        selectList<DeletionRecord>("get-by-month", parameter).run { records.addAll(this) }
-                    } else {
-                        val parameter = mapOf("year" to year.selectedItem, "month" to month.selectedItem, "day" to day.selectedItem)
-                        selectList<DeletionRecord>("get-by-day", parameter).run { records.addAll(this) }
-                    }
-                }
-                Logger.debug { "History loaded in ${millis}ms" }
-                close()
-            }
-            return null
-        }
-
-        override fun done() {
-            myTableModel.setData(records)
-
-            org.mth.execute {
-                fileSizeTile.setText(records.sumOf { it.size }.getFormattedSize())
-                fileCountTile.setText(records.size.toString())
-                extensionTile.setText(records.distinctBy { it.extension }.count().toString())
-            }
-        }
     }
 }

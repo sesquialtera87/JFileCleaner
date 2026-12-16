@@ -27,14 +27,14 @@ package org.mth.cleaner.ui
 
 import org.mth.cleaner.ApplicationContext
 import org.mth.cleaner.ApplicationContext.i18nString
-import org.mth.extension
-import org.mth.sqlite.DeletionRecord
-import org.mth.sqlite.openSession
+import org.mth.history.DeletionRecord
+import org.mth.history.HistoryStore
 import org.tinylog.Logger
 import java.awt.Desktop
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.time.Instant
 import javax.swing.SwingWorker
 
@@ -59,10 +59,10 @@ class DeletionJob(
         Thread.sleep(1400)
 
         if (info.isNotEmpty()) {
-            with(openSession()) {
-                info.forEach { insert("insert-deletion-record", it) } // NON-NLS
-                commit(true)
-                close()
+            try {
+                HistoryStore.append(info)
+            } catch (e: IOException) {
+                Logger.error(e, "Cannot save the deletion history") // NON-NLS
             }
 
             ApplicationContext.fire("job-done", '1', '0')
@@ -77,13 +77,16 @@ class DeletionJob(
         Logger.debug { fileCollection.contentToString() }
 
         if (fileCollection != null) {
-            val (files, directories) = fileCollection.partition { it.isFile }
+            // symbolic links are skipped, as the scan does
+            val (files, directories) = fileCollection
+                .filterNot { Files.isSymbolicLink(it.toPath()) }
+                .partition { Files.isRegularFile(it.toPath(), LinkOption.NOFOLLOW_LINKS) }
 
             if (toTrash)
-                files.filter { it.extension().lowercase() in extensions }
+                files.filter { it.extension.lowercase() in extensions }
                     .forEach { it.toTrash() }
             else
-                deleteFiles(files.filter { it.extension().lowercase() in extensions })
+                deleteFiles(files.filter { it.extension.lowercase() in extensions })
 
             // proceed in recursion
             if (recursive)
@@ -108,7 +111,7 @@ class DeletionJob(
             }
 
             try {
-                val record = DeletionRecord(file.extension, file.absolutePath, instant.toEpochMilli().toString(), 0, Files.size(file.toPath()))
+                val record = DeletionRecord(file.absolutePath, file.extension, Files.size(file.toPath()), false, instant.toEpochMilli())
 
                 message(i18nString("job.deleting").format(file.relativeTo(directory)))
 
@@ -119,8 +122,6 @@ class DeletionJob(
                     info.add(record)
                 } else
                     Logger.warn { "Cannot delete: $file" } // NON-NLS
-
-                Thread.sleep(100)
             } catch (e: IOException) {
                 Logger.trace(e)
                 Logger.error { "EXCEPTION! Cannot delete: $file" } // NON-NLS
@@ -139,13 +140,16 @@ class DeletionJob(
         try {
             message(i18nString("job.deleting").format(this.relativeTo(directory)))
 
-            val record = DeletionRecord(this.extension, this.absolutePath, instant.toEpochMilli().toString(), 1, Files.size(this.toPath()))
+            val record = DeletionRecord(this.absolutePath, this.extension, Files.size(this.toPath()), true, instant.toEpochMilli())
             val succeeded = Desktop.getDesktop().moveToTrash(this)
 
             if (succeeded)
                 info.add(record)
 
             return succeeded
+        } catch (e: IOException) {
+            Logger.error(e)
+            return false
         } catch (e: SecurityException) {
             Logger.error(e)
             return false

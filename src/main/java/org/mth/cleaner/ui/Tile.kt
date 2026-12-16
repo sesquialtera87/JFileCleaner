@@ -30,24 +30,26 @@ import java.awt.*
 import javax.swing.*
 import javax.swing.border.EmptyBorder
 
+/**
+ * A dashboard tile: a coloured icon badge, a big value and a short caption.
+ */
 class Tile(
-    icon: ImageIcon,
+    private val icon: ImageIcon,
     mainText: String,
     description: String,
-    iconColor: Color = Color.orange,
+    private val iconColor: Color = Color.orange,
     width: Int = 200,
-) : JPanel() {
+) : Card(BorderLayout()) {
 
-    private val mainLabel = JLabel().apply {
-        text = mainText
-        font = FlatUIUtils.nonUIResource(UIManager.getFont("large.font"))
+    private val mainLabel = JLabel(mainText).apply {
+        font = FlatUIUtils.nonUIResource(UIManager.getFont("h2.font"))
+        foreground = UIManager.getColor("grayForeground")
     }
 
     /**
      * Bottom label, displaying text in smaller font
      */
-    private val descriptionLabel = JLabel().apply {
-        text = description
+    private val descriptionLabel = JLabel(description).apply {
         font = FlatUIUtils.nonUIResource(UIManager.getFont("medium.font"))
     }
 
@@ -56,49 +58,44 @@ class Tile(
     }
 
     init {
-        background = Color.WHITE
-        isOpaque = true
-        preferredSize = Dimension(width, 72)
-        minimumSize = preferredSize
-        maximumSize = preferredSize
-        border = EmptyBorder(15, 12, 15, 12)
-        layout = BorderLayout()
+        preferredSize = Dimension(width, 80)
+        minimumSize = Dimension(120, 80)
+        border = EmptyBorder(14, 14, 14, 14)
 
-        val iconLabel = object : JPanel() {
-            val r = 40
+        val badge = object : JComponent() {
+            val size = 44
 
             init {
-                minimumSize = Dimension(46, 46)
-                preferredSize = minimumSize
-                isOpaque = false
+                preferredSize = Dimension(size, size)
+                minimumSize = preferredSize
             }
 
             override fun paintComponent(g: Graphics) {
-                super.paintComponent(g)
-
-                val g2d = g as Graphics2D
-                g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-
-                g2d.paint = iconColor
-                g2d.fillRoundRect((minimumSize.width - r) / 2, (minimumSize.width - r) / 2, r, r, 9, 9)
-
-                g2d.drawImage(icon.image, (minimumSize.width - icon.iconWidth) / 2, (minimumSize.width - icon.iconHeight) / 2, this)
+                val g2 = g.create() as Graphics2D
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                    val y = (height - size) / 2
+                    g2.color = iconColor
+                    g2.fillRoundRect(0, y, size, size, 12, 12)
+                    icon.paintIcon(this, g2, (size - icon.iconWidth) / 2, y + (size - icon.iconHeight) / 2)
+                } finally {
+                    g2.dispose()
+                }
             }
         }
 
         val labelPanel = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             isOpaque = false
-            border = EmptyBorder(0, 10, 0, 0)
+            border = EmptyBorder(0, 12, 0, 0)
 
             add(Box.createVerticalGlue())
             add(mainLabel)
             add(descriptionLabel)
             add(Box.createVerticalGlue())
-
         }
 
+        add(badge, BorderLayout.WEST)
         add(labelPanel, BorderLayout.CENTER)
-        add(iconLabel, BorderLayout.WEST)
     }
 }
