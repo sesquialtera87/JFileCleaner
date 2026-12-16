@@ -33,8 +33,6 @@ import com.formdev.flatlaf.extras.components.FlatTriStateCheckBox
 import com.formdev.flatlaf.ui.FlatUIUtils
 import com.formdev.flatlaf.util.FontUtils
 import net.miginfocom.swing.MigLayout
-import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid
-import org.kordamp.ikonli.swing.FontIcon
 import org.mth.cleaner.ApplicationContext
 import org.mth.cleaner.ApplicationContext.*
 import org.mth.cleaner.*
@@ -384,7 +382,7 @@ class FlatLightUI : JFrame() {
 
     private val browseButton = JButton(i18nString("browseButton.text")).apply {
         font = uiFont("h4.font")
-        icon = FontIcon.of(FontAwesomeSolid.FOLDER_OPEN, 14, Color.WHITE)
+        icon = Icons.get("folder-open-filled", 16, Color.WHITE)
         iconTextGap = 8
         setMnemonic('F')
         addActionListener { browseDirectory() }
@@ -392,7 +390,7 @@ class FlatLightUI : JFrame() {
     }
 
     private val directoryField = FlatTextField().apply {
-        leadingIcon = FontIcon.of(FontAwesomeSolid.FOLDER, 16, UIManager.getColor("primaryColor"))
+        leadingIcon = Icons.get("folder", 18, "primaryColor")
         putClientProperty(FlatClientProperties.STYLE, "arc: 999; margin: 6,10,6,10; borderColor: \$Card.borderColor")
         addActionListener {
             chronologyPopup.dispose()
@@ -411,10 +409,10 @@ class FlatLightUI : JFrame() {
         }
     }
 
-    private val filesTile = Tile(getSvgIcon("file-set.svg", 26, 26), "0", i18nString("tile.files"), UIManager.getColor("tile.purple"))
-    private val extensionsTile = Tile(getSvgIcon("file-extension.svg", 26, 26), "0", i18nString("tile.extensions"), UIManager.getColor("tile.green"))
-    private val selectedTile = Tile(getSvgIcon("check.svg", 24, 24), "0", i18nString("tile.selected"), UIManager.getColor("primaryColor"))
-    private val sizeTile = Tile(getSvgIcon("file-size.svg", 26, 26), "0 bytes", i18nString("tile.toFree"), UIManager.getColor("tile.orange"))
+    private val filesTile = Tile(Icons.get("files", 26, Color.WHITE), "0", i18nString("tile.files"), UIManager.getColor("tile.purple"))
+    private val extensionsTile = Tile(Icons.get("category", 26, Color.WHITE), "0", i18nString("tile.extensions"), UIManager.getColor("tile.green"))
+    private val selectedTile = Tile(Icons.get("list-check", 26, Color.WHITE), "0", i18nString("tile.selected"), UIManager.getColor("primaryColor"))
+    private val sizeTile = Tile(Icons.get("database", 26, Color.WHITE), "0 bytes", i18nString("tile.toFree"), UIManager.getColor("tile.orange"))
 
     private val profileBox = JComboBox(ProfileStore.profiles.toTypedArray()).apply {
         renderer = object : DefaultListCellRenderer() {
@@ -432,9 +430,9 @@ class FlatLightUI : JFrame() {
     /** True while the profile list is being replaced, to avoid a scan for each change of the combo */
     private var reloadingProfiles = false
 
-    private val profileWarning = JLabel(FontIcon.of(FontAwesomeSolid.EXCLAMATION_TRIANGLE, 15, UIManager.getColor("tile.orange")))
+    private val profileWarning = JLabel(Icons.get("alert-triangle", 17, "tile.orange"))
 
-    private val openProfilesButton = iconButton(FontAwesomeSolid.FOLDER_OPEN, i18nString("profiles.open")) {
+    private val openProfilesButton = iconButton("folder-open", i18nString("profiles.open")) {
         try {
             Desktop.getDesktop().open(ProfileStore.folder.toFile())
         } catch (e: Exception) {
@@ -445,7 +443,7 @@ class FlatLightUI : JFrame() {
         isEnabled = Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)
     }
 
-    private val reloadProfilesButton = iconButton(FontAwesomeSolid.SYNC_ALT, i18nString("profiles.reload")) { reloadProfiles() }
+    private val reloadProfilesButton = iconButton("refresh", i18nString("profiles.reload")) { reloadProfiles() }
 
     private val previewTitle = JLabel().apply {
         font = uiFont("h4.font")
@@ -538,7 +536,7 @@ class FlatLightUI : JFrame() {
         verticalTextPosition = SwingConstants.BOTTOM
         iconTextGap = 12
         font = uiFont("large.font")
-        icon = FontIcon.of(FontAwesomeSolid.BROOM, 40, UIManager.getColor("Bar.trackColor"))
+        icon = Icons.get("sparkles", 44, "Bar.trackColor")
     }
 
     private val tableBody = JPanel(CardLayout()).apply {
@@ -687,11 +685,12 @@ class FlatLightUI : JFrame() {
      */
     private val themeButtons: List<JToggleButton> = ButtonGroup().let { group ->
         listOf(
-            ThemeChoice.SYSTEM to FontAwesomeSolid.DESKTOP,
-            ThemeChoice.LIGHT to FontAwesomeSolid.SUN,
-            ThemeChoice.DARK to FontAwesomeSolid.MOON,
+            ThemeChoice.SYSTEM to "device-desktop",
+            ThemeChoice.LIGHT to "sun",
+            ThemeChoice.DARK to "moon",
         ).map { (choice, icon) ->
-            JToggleButton(FontIcon.of(icon, 14, UIManager.getColor("primaryForeground"))).apply {
+            JToggleButton(Icons.get(icon, 16, "primaryForeground")).apply {
+                selectedIcon = Icons.get(icon, 16, Color.WHITE)
                 toolTipText = i18nString("theme.${choice.id}")
                 isSelected = Themes.choice == choice
                 putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON)
@@ -709,8 +708,8 @@ class FlatLightUI : JFrame() {
             border = EmptyBorder(0, 0, 14, 0)
             themeButtons.forEach { add(it) }
         })
-        addScene(i18nString("scene.clean.title"), getSvgIcon("delete.svg", 22, 22), mainScene)
-        addScene(i18nString("scene.history.title"), getSvgIcon("history.svg", 22, 22, Color.WHITE, UIManager.getColor("primaryForeground")), HistoryPanel())
+        addScene(i18nString("scene.clean.title"), Icons.get("trash", 22, "primaryForeground"), mainScene)
+        addScene(i18nString("scene.history.title"), Icons.get("history", 22, "primaryForeground"), HistoryPanel())
     }
 
     init {
@@ -769,7 +768,7 @@ class FlatLightUI : JFrame() {
             toTrash -> i18nCount("clean.trash", selectedFiles).format("%,d".format(selectedFiles), selectedSize)
             else -> i18nCount("clean.delete", selectedFiles).format("%,d".format(selectedFiles), selectedSize)
         }
-        cleanButton.icon = FontIcon.of(if (toTrash) FontAwesomeSolid.TRASH_ALT else FontAwesomeSolid.TIMES_CIRCLE, 15, Color.WHITE)
+        cleanButton.icon = Icons.get(if (toTrash) "trash-filled" else "circle-x-filled", 17, Color.WHITE)
         cleanButton.putClientProperty(
             FlatClientProperties.STYLE,
             if (toTrash) null else "background: \$dangerColor; focusedBackground: \$dangerColor; hoverBackground: darken(\$dangerColor, 6%); pressedBackground: darken(\$dangerColor, 12%)"
@@ -916,10 +915,7 @@ class FlatLightUI : JFrame() {
         val ok = result.failed == 0 && !result.stopped
         resultLabel.text = parts.joinToString(" \u00b7 ")
         resultLabel.foreground = uiColor(if (ok) "tile.green" else "tile.orange")
-        resultLabel.icon = FontIcon.of(
-            if (ok) FontAwesomeSolid.CHECK_CIRCLE else FontAwesomeSolid.EXCLAMATION_TRIANGLE, 15,
-            UIManager.getColor(if (ok) "tile.green" else "tile.orange")
-        )
+        resultLabel.icon = Icons.get(if (ok) "circle-check" else "alert-triangle", 17, if (ok) "tile.green" else "tile.orange")
         resultTimer.restart()
     }
 

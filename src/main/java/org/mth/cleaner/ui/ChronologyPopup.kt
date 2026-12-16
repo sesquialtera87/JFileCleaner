@@ -25,8 +25,6 @@
 
 package org.mth.cleaner.ui
 
-import org.kordamp.ikonli.fontawesome5.FontAwesomeRegular
-import org.kordamp.ikonli.swing.FontIcon
 import org.mth.cleaner.ApplicationContext
 import org.mth.execute
 import org.tinylog.Logger
@@ -50,10 +48,10 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
 
     var onItemClick: Consumer<Path> = Consumer { Logger.warn { "No action assigned!" } } // NON-NLS
 
-    private val folderIcon = FontIcon.of(FontAwesomeRegular.FOLDER, 19, Color.ORANGE)
-    private val selectedFolderIcon = FontIcon.of(FontAwesomeRegular.FOLDER, 19, Color.ORANGE)
-    private val svgIcon: Icon = ApplicationContext.getSvgIcon("history.svg", 20, 20, Color.white, UIManager.getColor("primaryForeground"))
-    private val selectedSvgIcon: Icon = ApplicationContext.getSvgIcon("history.svg", 20, 20, Color.white, UIManager.getColor("white"))
+    private val folderIcon = Icons.get("folder", 20, "tile.orange")
+    private val selectedFolderIcon = Icons.get("folder", 20, "tile.orange")
+    private val svgIcon: Icon = Icons.get("history", 20, "primaryForeground")
+    private val selectedSvgIcon: Icon = Icons.get("history", 20, "white")
     private val contentPanel = JPanel()
     private val completions = mutableListOf<String>()
     private var popupCells = Array<Label>(10) { Label("") }

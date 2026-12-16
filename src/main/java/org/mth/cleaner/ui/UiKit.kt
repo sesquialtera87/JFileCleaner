@@ -27,8 +27,6 @@ package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
 import com.formdev.flatlaf.ui.FlatUIUtils
-import org.kordamp.ikonli.Ikon
-import org.kordamp.ikonli.swing.FontIcon
 import org.mth.getFormattedSize
 import java.awt.Color
 import java.awt.Component
@@ -62,8 +60,8 @@ fun i18nCount(key: String, count: Int): String =
 /**
  * A flat toolbar button showing only an icon
  */
-fun iconButton(icon: Ikon, tooltip: String, action: () -> Unit) = JButton().apply {
-    this.icon = FontIcon.of(icon, 14, UIManager.getColor("primaryForeground"))
+fun iconButton(icon: String, tooltip: String, action: () -> Unit) = JButton().apply {
+    this.icon = Icons.get(icon, 16, "primaryForeground")
     toolTipText = tooltip
     putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON)
     addActionListener { action() }

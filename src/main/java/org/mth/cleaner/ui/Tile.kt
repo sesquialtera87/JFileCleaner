@@ -34,7 +34,7 @@ import javax.swing.border.EmptyBorder
  * A dashboard tile: a coloured icon badge, a big value and a short caption.
  */
 class Tile(
-    private val icon: ImageIcon,
+    private val icon: Icon,
     mainText: String,
     description: String,
     private val iconColor: Color = Color.orange,

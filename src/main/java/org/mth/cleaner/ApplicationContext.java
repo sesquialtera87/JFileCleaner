@@ -105,19 +105,6 @@ public class ApplicationContext {
     }
 
     @NotNull
-    public static ImageIcon getSvgIcon(String icon, int w, int h, Color from, Color to) {
-        try {
-            FlatSVGIcon svgIcon = new FlatSVGIcon(ApplicationContext.getResourceAsStream(icon)).derive(w, h);
-            FlatSVGIcon.ColorFilter colorFilter = new FlatSVGIcon.ColorFilter();
-            colorFilter.add(from, to);
-            svgIcon.setColorFilter(colorFilter);
-            return svgIcon;
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    @NotNull
     private static Properties loadPreferences() {
         var properties = new Properties();
 

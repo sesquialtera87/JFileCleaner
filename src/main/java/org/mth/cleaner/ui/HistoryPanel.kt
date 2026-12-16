@@ -27,15 +27,13 @@ package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
 import net.miginfocom.swing.MigLayout
-import org.kordamp.ikonli.fontawesome5.FontAwesomeRegular
-import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid
-import org.kordamp.ikonli.swing.FontIcon
 import org.mth.cleaner.ApplicationContext.*
 import org.mth.getFormattedSize
 import org.mth.history.DeletionRecord
 import org.mth.history.HistoryStore
 import org.tinylog.Logger
 import java.awt.CardLayout
+import java.awt.Color
 import java.awt.Component
 import java.awt.GridLayout
 import java.io.IOException
@@ -156,9 +154,9 @@ class HistoryPanel : Drawer.Scene() {
 
     private val fileModel = FileTableModel()
 
-    private val sessionsTile = Tile(getSvgIcon("history.svg", 26, 26), "0", i18nString("history.tile.sessions"), UIManager.getColor("primaryColor"))
-    private val filesTile = Tile(getSvgIcon("file-set.svg", 26, 26), "0", i18nString("history.tile.files"), UIManager.getColor("tile.purple"))
-    private val sizeTile = Tile(getSvgIcon("file-size.svg", 26, 26), "0 bytes", i18nString("history.tile.fileSize"), UIManager.getColor("tile.orange"))
+    private val sessionsTile = Tile(Icons.get("history", 26, Color.WHITE), "0", i18nString("history.tile.sessions"), UIManager.getColor("primaryColor"))
+    private val filesTile = Tile(Icons.get("files", 26, Color.WHITE), "0", i18nString("history.tile.files"), UIManager.getColor("tile.purple"))
+    private val sizeTile = Tile(Icons.get("database", 26, Color.WHITE), "0 bytes", i18nString("history.tile.fileSize"), UIManager.getColor("tile.orange"))
 
     /** null means all the history */
     private val periodBox = JComboBox<YearMonth?>().apply {
@@ -228,8 +226,8 @@ class HistoryPanel : Drawer.Scene() {
     }
 
     private class ModeRenderer : DefaultTableCellRenderer() {
-        private val trashIcon = FontIcon.of(FontAwesomeRegular.TRASH_ALT, 16, UIManager.getColor("tile.orange"))
-        private val deleteIcon = FontIcon.of(FontAwesomeRegular.TIMES_CIRCLE, 16, UIManager.getColor("dangerColor"))
+        private val trashIcon = Icons.get("trash", 18, "tile.orange")
+        private val deleteIcon = Icons.get("circle-x", 18, "dangerColor")
 
         init {
             horizontalAlignment = CENTER
@@ -270,7 +268,7 @@ class HistoryPanel : Drawer.Scene() {
         font = uiFont("small.font")
     }
 
-    private val forgetButton = iconButton(FontAwesomeSolid.ERASER, i18nString("history.forget")) { forgetSelected() }
+    private val forgetButton = iconButton("eraser", i18nString("history.forget")) { forgetSelected() }
 
     private val detailPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill][]", "[][]6[grow, fill]")).apply { // NON-NLS
         isOpaque = false
@@ -287,7 +285,7 @@ class HistoryPanel : Drawer.Scene() {
         verticalTextPosition = SwingConstants.BOTTOM
         iconTextGap = 12
         font = uiFont("large.font")
-        icon = FontIcon.of(FontAwesomeRegular.CLOCK, 40, UIManager.getColor("Bar.trackColor"))
+        icon = Icons.get("history", 44, "Bar.trackColor")
     }
 
     private val body = JPanel(CardLayout()).apply {
