@@ -30,7 +30,17 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         isOpaque = false
     }
 
+    private val footer = JPanel(BorderLayout()).apply { isOpaque = false }
+
     fun getScenes(): Collection<Scene> = scenes.map { it.scene }
+
+    /**
+     * A component shown at the bottom of the drawer, above the version
+     */
+    fun setFooter(component: JComponent) {
+        footer.removeAll()
+        footer.add(component, BorderLayout.CENTER)
+    }
 
     fun addScene(title: String, icon: Icon, scene: Scene) {
         scene.isOpaque = false
@@ -56,7 +66,7 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
             if (info == sceneInfo) {
                 it.background = UIManager.getColor("lightPrimaryColor")
             } else {
-                it.background = UIManager.getColor("white")
+                it.background = UIManager.getColor("Drawer.background")
             }
         }
 
@@ -68,7 +78,7 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         JButton(info.title).apply {
             border = EmptyBorder(0, 0, 0, 15)
             foreground = UIManager.getColor("primaryForeground")
-            background = UIManager.getColor("white")
+            background = UIManager.getColor("Drawer.background")
             font = UIManager.getFont("large.font")
             minimumSize = Dimension(100, 50)
             iconTextGap = 9
@@ -84,7 +94,7 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
     init {
         layout = BorderLayout()
         isOpaque = true
-        background = UIManager.getColor("white")
+        background = UIManager.getColor("Drawer.background")
         minimumSize = Dimension(160, 200)
         preferredSize = minimumSize
 
@@ -110,6 +120,10 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         buttonPanel.add(appNameLabel, "wrap") // NON-NLS
 
         add(buttonPanel, BorderLayout.CENTER)
-        add(versionLabel, BorderLayout.SOUTH)
+        add(JPanel(BorderLayout()).apply {
+            isOpaque = false
+            add(footer, BorderLayout.NORTH)
+            add(versionLabel, BorderLayout.CENTER)
+        }, BorderLayout.SOUTH)
     }
 }

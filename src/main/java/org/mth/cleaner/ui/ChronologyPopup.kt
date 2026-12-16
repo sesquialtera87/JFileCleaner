@@ -338,7 +338,7 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
         }
 
         override fun mouseExited(e: MouseEvent) {
-            background = UIManager.getColor("white")
+            background = UIManager.getColor("Card.background")
             foreground = UIManager.getColor("Label.foreground")
             icon = if (recent) svgIcon else folderIcon
         }
@@ -346,7 +346,7 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
         fun refresh() {
             text = content
             icon = if (recent) svgIcon else folderIcon
-            background = UIManager.getColor("white")
+            background = UIManager.getColor("Card.background")
             isOpaque = true
         }
 
@@ -357,7 +357,7 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
             preferredSize = Dimension(50, 30)
             minimumSize = preferredSize
             border = EmptyBorder(0, 5, 0, 0)
-            background = UIManager.getColor("white")
+            background = UIManager.getColor("Card.background")
             isOpaque = true
             addMouseListener(this)
             addMouseMotionListener(this)

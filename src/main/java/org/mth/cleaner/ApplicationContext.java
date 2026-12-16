@@ -26,7 +26,6 @@
 package org.mth.cleaner;
 
 import com.formdev.flatlaf.FlatLaf;
-import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -130,28 +129,78 @@ public class ApplicationContext {
         return properties;
     }
 
-    private static void onWindowOpening(@NotNull FlatLightUI frame, Properties properties) {
-        frame.injectPreferences(properties);
-    }
-
-    private static void onWindowClosing(@NotNull FlatLightUI frame) {
-        jobExecutor.shutdown();
-
+    /**
+     * All the preferences: the ones of the window plus the folder chronology and the theme
+     */
+    private static Properties collectPreferences(@NotNull FlatLightUI frame) {
         var props = new Properties();
         props.putAll(frame.getPreferences());
-        props.setProperty("chronology.count", Integer.toString(pathChronology.size()));
+        props.setProperty("theme", Themes.INSTANCE.getChoice().getId()); //NON-NLS
+        props.setProperty("chronology.count", Integer.toString(pathChronology.size())); //NON-NLS
 
         for (int i = 0; i < pathChronology.size(); i++) {
             PathChronologyItem item = pathChronology.get(i);
             props.setProperty("chronology.%d.path".formatted(i), item.getPath().normalize().toString()); //NON-NLS
             props.setProperty("chronology.%d.timestamp".formatted(i), Long.toString(item.getTimestamp())); //NON-NLS
         }
+        return props;
+    }
 
-        try {
-            props.store(new FileOutputStream(PREFERENCES_FILE.toFile()), null);
+    private static void storePreferences(@NotNull Properties props) {
+        try (var out = new FileOutputStream(PREFERENCES_FILE.toFile())) {
+            props.store(out, null);
         } catch (IOException ex) {
             Logger.error(ex);
         }
+    }
+
+    /**
+     * Creates the main window, placed at [bounds] or centred when null, and applies [preferences] once it is open
+     */
+    private static void openFrame(@NotNull Properties preferences, Rectangle bounds) {
+        var frame = new FlatLightUI();
+
+        if (bounds != null) {
+            frame.setBounds(bounds);
+        } else {
+            var width = Integer.parseInt(preferences.getProperty("frame.width", "1140")); //NON-NLS
+            var height = Integer.parseInt(preferences.getProperty("frame.height", "700")); //NON-NLS
+            frame.setPreferredSize(new Dimension(width, height));
+            frame.pack();
+            frame.setLocationRelativeTo(null);
+        }
+
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                frame.injectPreferences(preferences);
+            }
+
+            @Override
+            public void windowClosing(WindowEvent e) {
+                jobExecutor.shutdown();
+                storePreferences(collectPreferences(frame));
+            }
+        });
+
+        FRAME = frame;
+        frame.setVisible(true);
+    }
+
+    /**
+     * Applies a new theme: the window is built again with the current state, at the same place
+     */
+    public static void switchTheme(@NotNull ThemeChoice choice) {
+        var old = (FlatLightUI) FRAME;
+        var preferences = collectPreferences(old);
+
+        Themes.install(choice);
+        preferences.setProperty("theme", choice.getId()); //NON-NLS
+        storePreferences(preferences);
+
+        var bounds = old.getBounds();
+        old.dispose();
+        openFrame(preferences, bounds);
     }
 
     private static void restoreChronology(@NotNull Properties properties) {
@@ -177,44 +226,15 @@ public class ApplicationContext {
 
 
     public static void main(String[] args) {
-        //        UtilitiesKt.createRandomFiles(5, Path.of("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\file_test"), 1);
-
-        setuLaf();
-
-        ProfileStore.INSTANCE.reload();
-
         var preferences = loadPreferences();
 
-        var width = Integer.parseInt(preferences.getProperty("frame.width", "1140"));
-        var height = Integer.parseInt(preferences.getProperty("frame.height", "700"));
-
-        var frame = new FlatLightUI();
-        frame.setPreferredSize(new Dimension(width, height));
-        frame.pack();
-        frame.setVisible(true);
-        frame.setLocationRelativeTo(null);
-        frame.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowOpened(WindowEvent e) {
-                onWindowOpening(frame, preferences);
-                restoreChronology(preferences);
-            }
-
-            @Override
-            public void windowClosing(WindowEvent e) {
-                onWindowClosing(frame);
-            }
-        });
-
-        FRAME = frame;
-    }
-
-    public static void setuLaf() {
-        Logger.debug("Installing fonts...");
         installFont();
+        FlatLaf.registerCustomDefaultsSource("org.mth.cleaner"); //NON-NLS
+        Themes.install(ThemeChoice.of(preferences.getProperty("theme"))); //NON-NLS
 
-        Logger.debug("Read custom LAF properties...");
-        FlatLaf.registerCustomDefaultsSource("org.mth.cleaner");
-        FlatLightLaf.setup();
+        ProfileStore.INSTANCE.reload();
+        restoreChronology(preferences);
+
+        openFrame(preferences, null);
     }
 }

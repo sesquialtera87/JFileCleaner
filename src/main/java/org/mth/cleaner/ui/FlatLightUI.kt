@@ -73,7 +73,7 @@ class FlatLightUI : JFrame() {
      * Rows of the main table, one for each rule matching at least a file.
      * The files excluded in the preview are left out of counts, sizes and deletion.
      */
-    private object RuleModel : AbstractTableModel() {
+    private inner class RuleTableModel : AbstractTableModel() {
         private val rows = mutableListOf<RuleRow>()
 
         private val excluded = HashSet<Path>()
@@ -151,7 +151,7 @@ class FlatLightUI : JFrame() {
     /**
      * The files of the rule selected in the main table; unchecking a file excludes it from the deletion
      */
-    private object PreviewModel : AbstractTableModel() {
+    private inner class PreviewTableModel : AbstractTableModel() {
         var root: Path? = null
 
         private var files: List<FileEntry> = emptyList()
@@ -179,7 +179,7 @@ class FlatLightUI : JFrame() {
 
         override fun setValueAt(value: Any?, rowIndex: Int, columnIndex: Int) {
             if (columnIndex == 0 && value is Boolean) {
-                RuleModel.setExcluded(files[rowIndex].path, !value)
+                ruleModel.setExcluded(files[rowIndex].path, !value)
                 fireTableRowsUpdated(rowIndex, rowIndex)
             }
         }
@@ -187,7 +187,7 @@ class FlatLightUI : JFrame() {
         fun path(rowIndex: Int): Path = files[rowIndex].path
 
         override fun getValueAt(rowIndex: Int, columnIndex: Int): Any = when (columnIndex) {
-            0 -> !RuleModel.isExcluded(files[rowIndex].path)
+            0 -> !ruleModel.isExcluded(files[rowIndex].path)
             1 -> root?.let { files[rowIndex].path.let(it::relativize).toString() } ?: files[rowIndex].path.toString()
             else -> files[rowIndex].size
         }
@@ -196,7 +196,7 @@ class FlatLightUI : JFrame() {
     /**
      * Tri-state checkbox in the header of the selection column
      */
-    private object CheckBoxHeaderRenderer : TableCellRenderer {
+    private inner class HeaderCheckBoxRenderer : TableCellRenderer {
         val checkBox = FlatTriStateCheckBox().apply {
             horizontalAlignment = SwingConstants.CENTER
             isOpaque = true
@@ -209,10 +209,10 @@ class FlatLightUI : JFrame() {
         ): Component = checkBox
 
         fun syncWithSelection(table: JTable) {
-            val selected = RuleModel.selectionCount()
+            val selected = ruleModel.selectionCount()
             checkBox.state = when {
                 selected == 0 -> FlatTriStateCheckBox.State.UNSELECTED
-                selected == RuleModel.rowCount -> FlatTriStateCheckBox.State.SELECTED
+                selected == ruleModel.rowCount -> FlatTriStateCheckBox.State.SELECTED
                 else -> FlatTriStateCheckBox.State.INDETERMINATE
             }
             table.tableHeader?.repaint()
@@ -242,7 +242,7 @@ class FlatLightUI : JFrame() {
     /**
      * A bar showing how much of the total size belongs to the extension
      */
-    private class ShareRenderer : JComponent(), TableCellRenderer {
+    private inner class ShareRenderer : JComponent(), TableCellRenderer {
         private var fraction = 0.0
         private var selected = false
 
@@ -253,7 +253,7 @@ class FlatLightUI : JFrame() {
         override fun getTableCellRendererComponent(
             table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
         ): Component {
-            val total = RuleModel.totalSize
+            val total = ruleModel.totalSize
             fraction = if (total > 0) (value as Long).toDouble() / total else 0.0
             selected = isSelected
             background = if (isSelected) table.selectionBackground else table.background
@@ -320,13 +320,19 @@ class FlatLightUI : JFrame() {
                     }
             }
 
-            PreviewModel.root = directory.toPath()
-            RuleModel.setData(result, profile.preselect)
+            previewModel.root = directory.toPath()
+            ruleModel.setData(result, profile.preselect)
             showTableOrMessage(if (result.isEmpty()) i18nString("scan.empty") else null)
 
             if (table.rowCount > 0) table.setRowSelectionInterval(0, 0) else updatePreview()
         }
     }
+
+    private val ruleModel = RuleTableModel()
+
+    private val previewModel = PreviewTableModel()
+
+    private val headerCheckBox = HeaderCheckBoxRenderer()
 
     private val iconCache = mutableMapOf<String, Icon>()
 
@@ -450,7 +456,7 @@ class FlatLightUI : JFrame() {
         font = uiFont("small.font")
     }
 
-    private val previewTable: JTable = JTable(PreviewModel).apply {
+    private val previewTable: JTable = JTable(previewModel).apply {
         fillsViewportHeight = true
         showVerticalLines = false
         intercellSpacing = Dimension(0, 1)
@@ -463,9 +469,9 @@ class FlatLightUI : JFrame() {
             ): Component {
                 super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
                 val modelRow = table.convertRowIndexToModel(row)
-                toolTipText = PreviewModel.path(modelRow).toString()
+                toolTipText = previewModel.path(modelRow).toString()
                 if (!isSelected)
-                    foreground = if (PreviewModel.getValueAt(modelRow, 0) as Boolean) uiColor("grayForeground") else uiColor("Bar.trackColor").darker()
+                    foreground = if (previewModel.getValueAt(modelRow, 0) as Boolean) uiColor("grayForeground") else uiColor("Label.disabledForeground")
                 return this
             }
         }
@@ -483,8 +489,8 @@ class FlatLightUI : JFrame() {
         })
     }
 
-    private val table: JTable = JTable(RuleModel).apply {
-        rowSorter = TableRowSorter(RuleModel).apply {
+    private val table: JTable = JTable(ruleModel).apply {
+        rowSorter = TableRowSorter(ruleModel).apply {
             setSortable(0, false)
             setSortable(4, false)
             setComparator(1, compareBy<Rule> { it.suffix })
@@ -499,7 +505,7 @@ class FlatLightUI : JFrame() {
         columnModel.getColumn(0).apply {
             maxWidth = 44
             minWidth = 44
-            headerRenderer = CheckBoxHeaderRenderer
+            headerRenderer = headerCheckBox
         }
         columnModel.getColumn(1).cellRenderer = ExtensionRenderer()
         columnModel.getColumn(2).apply { cellRenderer = NumberRenderer(false); preferredWidth = 70 }
@@ -510,7 +516,7 @@ class FlatLightUI : JFrame() {
         tableHeader.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
                 if (SwingUtilities.isLeftMouseButton(e) && table.convertColumnIndexToModel(tableHeader.columnAtPoint(e.point)) == 0) {
-                    RuleModel.selectAll(RuleModel.selectionCount() < RuleModel.rowCount)
+                    ruleModel.selectAll(ruleModel.selectionCount() < ruleModel.rowCount)
                 }
             }
         })
@@ -676,13 +682,39 @@ class FlatLightUI : JFrame() {
         background = UIManager.getColor("sceneBackground")
     }
 
+    /**
+     * Follow the system, light, dark: a change rebuilds the window
+     */
+    private val themeButtons: List<JToggleButton> = ButtonGroup().let { group ->
+        listOf(
+            ThemeChoice.SYSTEM to FontAwesomeSolid.DESKTOP,
+            ThemeChoice.LIGHT to FontAwesomeSolid.SUN,
+            ThemeChoice.DARK to FontAwesomeSolid.MOON,
+        ).map { (choice, icon) ->
+            JToggleButton(FontIcon.of(icon, 14, UIManager.getColor("primaryForeground"))).apply {
+                toolTipText = i18nString("theme.${choice.id}")
+                isSelected = Themes.choice == choice
+                putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON)
+                addActionListener {
+                    if (Themes.choice != choice) SwingUtilities.invokeLater { ApplicationContext.switchTheme(choice) }
+                }
+                group.add(this)
+            }
+        }
+    }
+
     private val drawer = Drawer(scenePanel).apply {
+        setFooter(JPanel(FlowLayout(FlowLayout.CENTER, 2, 0)).apply {
+            isOpaque = false
+            border = EmptyBorder(0, 0, 14, 0)
+            themeButtons.forEach { add(it) }
+        })
         addScene(i18nString("scene.clean.title"), getSvgIcon("delete.svg", 22, 22), mainScene)
         addScene(i18nString("scene.history.title"), getSvgIcon("history.svg", 22, 22, Color.WHITE, UIManager.getColor("primaryForeground")), HistoryPanel())
     }
 
     init {
-        RuleModel.addTableModelListener { refreshSummary() }
+        ruleModel.addTableModelListener { refreshSummary() }
 
         add(scenePanel, BorderLayout.CENTER)
         add(drawer, BorderLayout.WEST)
@@ -711,16 +743,16 @@ class FlatLightUI : JFrame() {
      * Updates tiles, header checkbox and the clean button after any change of data or selection
      */
     private fun refreshSummary() {
-        val selected = RuleModel.selectedFiles()
+        val selected = ruleModel.selectedFiles()
         val selectedFiles = selected.size
         val selectedSize = selected.sumOf { it.size }.getFormattedSize()
         val toTrash = trashToggleButton.isSelected
 
-        filesTile.setText("%,d".format(RuleModel.totalFileCount()))
-        extensionsTile.setText(RuleModel.rowCount.toString())
+        filesTile.setText("%,d".format(ruleModel.totalFileCount()))
+        extensionsTile.setText(ruleModel.rowCount.toString())
         selectedTile.setText("%,d".format(selectedFiles))
         sizeTile.setText(selectedSize)
-        CheckBoxHeaderRenderer.syncWithSelection(table)
+        headerCheckBox.syncWithSelection(table)
         updatePreviewHeader()
 
         trashHintLabel.text = i18nString(
@@ -778,7 +810,7 @@ class FlatLightUI : JFrame() {
      * Shows in the preview the files of the rule selected in the main table
      */
     private fun updatePreview() {
-        PreviewModel.show(selectedRuleRow())
+        previewModel.show(selectedRuleRow())
         updatePreviewHeader()
     }
 
@@ -795,7 +827,7 @@ class FlatLightUI : JFrame() {
         } catch (e: IndexOutOfBoundsException) {
             return null
         }
-        return if (model in 0 until RuleModel.rowCount) RuleModel.row(model) else null
+        return if (model in 0 until ruleModel.rowCount) ruleModel.row(model) else null
     }
 
     private fun updatePreviewHeader() {
@@ -806,7 +838,7 @@ class FlatLightUI : JFrame() {
             previewSubtitle.text = i18nString("preview.empty")
         } else {
             previewTitle.text = row.rule.suffix
-            val count = i18nCount("preview.count", RuleModel.included(row).size).format(RuleModel.included(row).size, row.files.size)
+            val count = i18nCount("preview.count", ruleModel.included(row).size).format(ruleModel.included(row).size, row.files.size)
             val condition = row.rule.source?.let { i18nString("rule.requiresSource").format(it) }
             previewSubtitle.text = if (condition == null) count else "<html>$count<br>$condition</html>" // NON-NLS
         }
@@ -818,7 +850,7 @@ class FlatLightUI : JFrame() {
     }
 
     private fun clean() {
-        val files = RuleModel.selectedFiles()
+        val files = ruleModel.selectedFiles()
         val count = files.size
         if (count == 0) return
 
@@ -873,7 +905,7 @@ class FlatLightUI : JFrame() {
         listOf<JComponent>(
             directoryField, browseButton, profileBox, openProfilesButton, reloadProfilesButton,
             recursionToggleButton, table, previewTable
-        ).forEach { it.isEnabled = !busy }
+        ).plus(themeButtons).forEach { it.isEnabled = !busy }
     }
 
     private fun showResult(result: DeletionJob.Result) {
@@ -919,7 +951,7 @@ class FlatLightUI : JFrame() {
      */
     private fun scan() {
         currentScan?.cancel(true)
-        RuleModel.setData(emptyList(), false)
+        ruleModel.setData(emptyList(), false)
         showTableOrMessage(i18nString("scan.running"))
 
         ScanWorker(currentDirectory, recursionToggleButton.isSelected, profileBox.selectedItem as Profile, ++scanGeneration).also {

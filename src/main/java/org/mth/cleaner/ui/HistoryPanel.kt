@@ -87,7 +87,7 @@ class HistoryPanel : Drawer.Scene() {
 
     private var sessions: List<Session> = emptyList()
 
-    private object SessionModel : AbstractTableModel() {
+    private inner class SessionTableModel : AbstractTableModel() {
         var data: List<Session> = emptyList()
             set(value) {
                 field = value
@@ -127,7 +127,7 @@ class HistoryPanel : Drawer.Scene() {
         fun formatDate(timestamp: Long): String = dateFormat.format(Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()))
     }
 
-    private object FileModel : AbstractTableModel() {
+    private inner class FileTableModel : AbstractTableModel() {
         var session: Session? = null
             set(value) {
                 field = value
@@ -151,6 +151,10 @@ class HistoryPanel : Drawer.Scene() {
 
         fun fullPath(rowIndex: Int): String = session?.records?.get(rowIndex)?.path ?: ""
     }
+
+    private val sessionModel = SessionTableModel()
+
+    private val fileModel = FileTableModel()
 
     private val sessionsTile = Tile(getSvgIcon("history.svg", 26, 26), "0", i18nString("history.tile.sessions"), UIManager.getColor("primaryColor"))
     private val filesTile = Tile(getSvgIcon("file-set.svg", 26, 26), "0", i18nString("history.tile.files"), UIManager.getColor("tile.purple"))
@@ -182,8 +186,8 @@ class HistoryPanel : Drawer.Scene() {
         addActionListener { clearPeriod() }
     }
 
-    private val sessionTable: JTable = JTable(SessionModel).apply {
-        rowSorter = TableRowSorter(SessionModel).apply {
+    private val sessionTable: JTable = JTable(sessionModel).apply {
+        rowSorter = TableRowSorter(sessionModel).apply {
             sortKeys = listOf(RowSorter.SortKey(0, SortOrder.DESCENDING))
         }
         selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
@@ -194,7 +198,7 @@ class HistoryPanel : Drawer.Scene() {
             preferredWidth = 150
             cellRenderer = object : DefaultTableCellRenderer() {
                 override fun setValue(value: Any?) {
-                    text = (value as? Long)?.let(SessionModel::formatDate) ?: ""
+                    text = (value as? Long)?.let(sessionModel::formatDate) ?: ""
                 }
             }
         }
@@ -205,7 +209,7 @@ class HistoryPanel : Drawer.Scene() {
                     table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
                 ): Component {
                     super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
-                    val session = SessionModel.data[table.convertRowIndexToModel(row)]
+                    val session = sessionModel.data[table.convertRowIndexToModel(row)]
                     toolTipText = session.folder?.toString()
                     font = uiFont("semibold.font")
                     if (!isSelected) foreground = uiColor("grayForeground")
@@ -242,7 +246,7 @@ class HistoryPanel : Drawer.Scene() {
         }
     }
 
-    private val fileTable: JTable = JTable(FileModel).apply {
+    private val fileTable: JTable = JTable(fileModel).apply {
         rowHeight = 28
         styleTable(this, setOf(1))
         columnModel.getColumn(0).cellRenderer = object : DefaultTableCellRenderer() {
@@ -250,7 +254,7 @@ class HistoryPanel : Drawer.Scene() {
                 table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
             ): Component {
                 super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
-                toolTipText = FileModel.fullPath(table.convertRowIndexToModel(row))
+                toolTipText = fileModel.fullPath(table.convertRowIndexToModel(row))
                 return this
             }
         }
@@ -336,8 +340,8 @@ class HistoryPanel : Drawer.Scene() {
 
     override fun onHide() {
         sessions = emptyList()
-        SessionModel.data = emptyList()
-        FileModel.session = null
+        sessionModel.data = emptyList()
+        fileModel.session = null
     }
 
     /**
@@ -363,7 +367,7 @@ class HistoryPanel : Drawer.Scene() {
 
     private fun showSessions() {
         val shown = shownSessions()
-        SessionModel.data = shown
+        sessionModel.data = shown
 
         sessionsTile.setText("%,d".format(shown.size))
         filesTile.setText("%,d".format(shown.sumOf { it.records.size }))
@@ -378,12 +382,12 @@ class HistoryPanel : Drawer.Scene() {
         val view = sessionTable.selectedRow
         if (view < 0 || view >= sessionTable.rowCount) return null
         val model = runCatching { sessionTable.convertRowIndexToModel(view) }.getOrNull() ?: return null
-        return SessionModel.data.getOrNull(model)
+        return sessionModel.data.getOrNull(model)
     }
 
     private fun showDetail() {
         val session = selectedSession()
-        FileModel.session = session
+        fileModel.session = session
         forgetButton.isEnabled = session != null
 
         if (session == null) {
@@ -393,7 +397,7 @@ class HistoryPanel : Drawer.Scene() {
             detailTitle.text = session.folder?.name ?: i18nString("preview.title")
             detailTitle.toolTipText = session.folder?.toString()
             detailSubtitle.text = i18nCount(if (session.trashed) "history.detail.trash" else "history.detail.deleted", session.records.size)
-                .format(session.records.size, SessionModel.formatDate(session.timestamp))
+                .format(session.records.size, sessionModel.formatDate(session.timestamp))
         }
     }
 

@@ -184,7 +184,7 @@ public class ToggleButton extends JComponent {
 
         g2.translate(0,3);
         //  Create background unselected color
-        g2.setColor(new Color(210, 210, 210));
+        g2.setColor(themeColor("Switch.trackColor", new Color(210, 210, 210)));
         g2.fill(new RoundRectangle2D.Double(x, y, width, h, h, h));
 
         //  Create background selected color
@@ -200,7 +200,7 @@ public class ToggleButton extends JComponent {
         g2.drawImage(imageShadow, (int) location - shadowSize.left, 0, null);
 
         //  Create ellipse unselected color
-        g2.setColor(new Color(255, 255, 255));
+        g2.setColor(themeColor("Switch.thumbColor", Color.WHITE));
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f - animate));
         Area area = new Area(new Ellipse2D.Double(location, shadowSize.top, height, height));
         g2.fill(area);
@@ -212,6 +212,11 @@ public class ToggleButton extends JComponent {
         g2.dispose();
 
         super.paint(g);
+    }
+
+    private static Color themeColor(String key, Color fallback) {
+        Color c = UIManager.getColor(key);
+        return c != null ? c : fallback;
     }
 
     @Override
