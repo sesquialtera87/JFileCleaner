@@ -28,13 +28,14 @@ package org.mth.cleaner.ui
 import com.formdev.flatlaf.FlatClientProperties
 import org.mth.cleaner.ApplicationContext
 import org.mth.cleaner.ApplicationContext.i18nString
+import org.mth.cleaner.FolderHistory
+import org.mth.cleaner.Settings
 import org.mth.cleaner.ThemeChoice
 import org.mth.cleaner.Themes
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.FlowLayout
-import java.util.Properties
 import javax.swing.ButtonGroup
 import javax.swing.JFrame
 import javax.swing.JPanel
@@ -45,9 +46,11 @@ import javax.swing.border.EmptyBorder
 
 /**
  * The application window: the drawer on the left, with the theme buttons, and the selected scene
+ *
+ * @param recentFolders the folders opened recently, offered by the folder field
  */
 @Suppress("JavaIoSerializableObjectMustHaveReadResolve")
-class MainWindow : JFrame() {
+class MainWindow(recentFolders: FolderHistory) : JFrame() {
 
     private val scenePanel = JPanel(BorderLayout()).apply {
         isOpaque = true
@@ -74,7 +77,7 @@ class MainWindow : JFrame() {
         }
     }
 
-    private val cleanerPanel = CleanerPanel(this).apply {
+    private val cleanerPanel = CleanerPanel(this, recentFolders).apply {
         // the theme cannot change while a clean runs, since the window would be rebuilt
         onBusyChanged = { busy -> themeButtons.forEach { it.isEnabled = !busy } }
     }
@@ -101,14 +104,13 @@ class MainWindow : JFrame() {
         minimumSize = Dimension(1020, 600)
     }
 
-    fun injectPreferences(properties: Properties) {
-        drawer.getScenes().forEach { it.injectPreferences(properties) }
+    fun applySettings(settings: Settings) {
+        drawer.getScenes().forEach { it.applySettings(settings) }
     }
 
-    fun getPreferences() = Properties().apply {
-        drawer.getScenes().forEach { putAll(it.getPreferences()) }
-
-        setProperty("frame.width", this@MainWindow.width.toString()) // NON-NLS
-        setProperty("frame.height", this@MainWindow.height.toString()) // NON-NLS
+    fun storeSettings(settings: Settings) {
+        drawer.getScenes().forEach { it.storeSettings(settings) }
+        settings.windowWidth = width
+        settings.windowHeight = height
     }
 }

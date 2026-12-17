@@ -2,10 +2,10 @@ package org.mth.cleaner.ui
 
 import net.miginfocom.swing.MigLayout
 import org.mth.cleaner.ApplicationContext.i18nString
+import org.mth.cleaner.Settings
 import org.mth.execute
 import java.awt.BorderLayout
 import java.awt.Dimension
-import java.util.Properties
 import javax.swing.Icon
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -23,9 +23,11 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
 
         open fun onHide() {}
 
-        open fun getPreferences(): Properties = Properties()
+        /** Shows the state saved in [settings] */
+        open fun applySettings(settings: Settings) {}
 
-        open fun injectPreferences(properties: Properties) {}
+        /** Saves the state of the scene into [settings] */
+        open fun storeSettings(settings: Settings) {}
     }
 
     private data class SceneInfo(val title: String, val icon: Icon, val scene: Scene)

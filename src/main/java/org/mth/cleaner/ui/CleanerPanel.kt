@@ -28,12 +28,13 @@ package org.mth.cleaner.ui
 import com.formdev.flatlaf.FlatClientProperties
 import com.formdev.flatlaf.extras.components.FlatTextField
 import net.miginfocom.swing.MigLayout
-import org.mth.cleaner.ApplicationContext.addToChronology
 import org.mth.cleaner.ApplicationContext.i18nString
+import org.mth.cleaner.FolderHistory
 import org.mth.cleaner.Profile
 import org.mth.cleaner.ProfileStore
 import org.mth.cleaner.Rule
 import org.mth.cleaner.RuleMatch
+import org.mth.cleaner.Settings
 import org.mth.cleaner.scanFolder
 import org.mth.getFormattedSize
 import org.mth.swing.ToggleButton
@@ -47,7 +48,6 @@ import java.awt.Dimension
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.io.File
-import java.util.Properties
 import java.util.function.Consumer
 import javax.swing.BorderFactory
 import javax.swing.DefaultComboBoxModel
@@ -77,9 +77,10 @@ import kotlin.io.path.absolutePathString
  * The cleaner scene: folder, profile, the rules matching some file with their preview, and the clean action
  *
  * @param owner the window, owner of the folder history popup
+ * @param recentFolders the folders opened recently, updated when a folder is opened
  */
 @Suppress("JavaIoSerializableObjectMustHaveReadResolve")
-class CleanerPanel(owner: JFrame) : Drawer.Scene() {
+class CleanerPanel(owner: JFrame, private val recentFolders: FolderHistory) : Drawer.Scene() {
 
     /** Called when a clean starts and ends, so that the window can disable what would interfere */
     var onBusyChanged: (Boolean) -> Unit = {}
@@ -139,7 +140,7 @@ class CleanerPanel(owner: JFrame) : Drawer.Scene() {
         transferHandler = FieldTransferHandler { openDirectory(it) }
     }
 
-    private val chronologyPopup: ChronologyPopup = ChronologyPopup(owner, directoryField).apply {
+    private val chronologyPopup: ChronologyPopup = ChronologyPopup(owner, directoryField, recentFolders).apply {
         onItemClick = Consumer {
             updateDirectory(it.toFile())
             dispose()
@@ -302,22 +303,20 @@ class CleanerPanel(owner: JFrame) : Drawer.Scene() {
         updateProfileWarning()
     }
 
-    @Suppress("HardCodedStringLiteral")
-    override fun getPreferences(): Properties = Properties().apply {
-        setProperty("last-folder", currentDirectory.toPath().normalize().absolutePathString())
-        setProperty("use-trash", actionBar.toTrash.toString())
-        setProperty("recursive", recursionToggleButton.isSelected.toString())
-        setProperty("profile", (profileBox.selectedItem as Profile).id)
+    override fun storeSettings(settings: Settings) {
+        settings.lastFolder = currentDirectory
+        settings.useTrash = actionBar.toTrash
+        settings.recursive = recursionToggleButton.isSelected
+        settings.profileId = (profileBox.selectedItem as Profile).id
     }
 
-    @Suppress("HardCodedStringLiteral")
-    override fun injectPreferences(properties: Properties) {
+    override fun applySettings(settings: Settings) {
         org.mth.execute {
-            actionBar.toTrash = properties.getProperty("use-trash", "true").toBoolean()
-            recursionToggleButton.isSelected = properties.getProperty("recursive", "false").toBoolean()
-            profileBox.selectedItem = ProfileStore.byId(properties.getProperty("profile"))
-            val lastFolder = File(properties.getProperty("last-folder", System.getProperty("user.home")))
-            updateDirectory(if (lastFolder.isDirectory) lastFolder else File(System.getProperty("user.home")))
+            actionBar.toTrash = settings.useTrash
+            recursionToggleButton.isSelected = settings.recursive
+            profileBox.selectedItem = ProfileStore.byId(settings.profileId)
+            val lastFolder = settings.lastFolder?.takeIf { it.isDirectory }
+            updateDirectory(lastFolder ?: File(System.getProperty("user.home")))
         }
     }
 
@@ -462,7 +461,7 @@ class CleanerPanel(owner: JFrame) : Drawer.Scene() {
     }
 
     private fun updateDirectory(directory: File) {
-        addToChronology(directory.toPath())
+        recentFolders.add(directory.toPath())
 
         currentDirectory = directory
         directoryField.text = currentDirectory.toPath().normalize().absolutePathString()

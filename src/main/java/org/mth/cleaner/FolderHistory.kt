@@ -23,8 +23,26 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package org.mth.cleaner.ui
+package org.mth.cleaner
 
 import java.nio.file.Path
 
-data class PathChronologyItem(val path: Path, var timestamp: Long)
+/**
+ * Folders opened recently, most recent first
+ */
+class FolderHistory {
+
+    class Entry(val path: Path, var timestamp: Long)
+
+    private val items = mutableListOf<Entry>()
+
+    /** The folders, most recent first */
+    val entries: List<Entry> get() = items
+
+    /** Records that [path] was opened now, or at [timestamp] */
+    fun add(path: Path, timestamp: Long = System.currentTimeMillis()) {
+        val entry = items.firstOrNull { it.path == path }
+        if (entry == null) items += Entry(path, timestamp) else entry.timestamp = timestamp
+        items.sortByDescending { it.timestamp }
+    }
+}

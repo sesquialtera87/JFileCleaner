@@ -25,7 +25,7 @@
 
 package org.mth.cleaner.ui
 
-import org.mth.cleaner.ApplicationContext
+import org.mth.cleaner.FolderHistory
 import org.mth.execute
 import org.tinylog.Logger
 import java.awt.BorderLayout
@@ -62,7 +62,7 @@ import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import kotlin.math.min
 
-class ChronologyPopup(owner: JFrame, val textField: JTextField) :
+class ChronologyPopup(owner: JFrame, val textField: JTextField, private val recentFolders: FolderHistory) :
     JWindow(owner),
     FocusListener {
 
@@ -288,10 +288,10 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) :
         }
 
         val chronology = if (chronologyOnly) {
-            ApplicationContext.getChronology(Int.MAX_VALUE)
+            recentFolders.entries
                 .filter { it.path != currentPath }
         } else {
-            ApplicationContext.getChronology(Int.MAX_VALUE)
+            recentFolders.entries
                 .filter { it.path != currentPath }
                 .take(3)
         }
@@ -394,24 +394,5 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) :
             addMouseListener(this)
             addMouseMotionListener(this)
         }
-    }
-}
-
-fun main() {
-    ApplicationContext.addToChronology(Path("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\src\\main\\java\\org\\mth\\gui"))
-    ApplicationContext.addToChronology(Path("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\src\\main\\resources"))
-    ApplicationContext.addToChronology(Path("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\src\\main"))
-    ApplicationContext.addToChronology(Path("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\src"))
-
-    val field = JTextField("C:\\")
-
-    JFrame().apply {
-        val popup = ChronologyPopup(this, field)
-        layout = BorderLayout()
-        preferredSize = Dimension(500, 300)
-        add(field, BorderLayout.NORTH)
-        pack()
-        defaultCloseOperation = JFrame.EXIT_ON_CLOSE
-        isVisible = true
     }
 }
