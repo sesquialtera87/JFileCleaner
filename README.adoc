@@ -1,55 +1,146 @@
 = Residue
 Mattia Marelli <sesquialtera87@gmail.org>;
 v1.0, 2025-03-17
+:toc: macro
+:toc-title:
+:toclevels: 2
 
 _Residue (formerly JFileCleaner) clears away the leftovers of your tools: auxiliary, temporary and generated files._
 
-Born from the need to bulk-delete a certain amount of useless files derived from some compilers tools, this simple application show the file-extensions contained into the selected directory to easily remove them.
+Pick a folder and a cleaning profile, review what was found, then move it to the system trash or delete it.
+Profiles know what each tool leaves behind: LaTeX auxiliary files are offered only next to their `.tex`
+source, Python bytecode, LilyPond output, editor backups, system clutter. Profiles are plain text files you can edit or add.
 
-== Directory selection
-A filesystem directory can be specified by choosing one with the file-chooser dialog, by drag-and-drop a folder onto the textfield or simply by typing the path in the textfield.
+image::docs/cleaner.png[The cleaner]
 
-The textfield offers an autocompletion capability to show all the subdirectories of the current typed path. The textfield has the following hotkeys:
+toc::[]
 
-* `CTRL+SPACE`, `TAB` to show the autocompletion popup
-* `CTRL+SHIFT+SPACE` to show the full path-history
-* `SHIFT+BACKSPACE` to delete the current subdirectory
+== Cleaning a folder
 
-== Options
-Only two simple options are implemented.
+. *Choose a folder*: type its path, drop it on the folder field, or use *Browse*.
+. *Choose a profile*: the files it selects are grouped by pattern, with their count, size and share of the total.
+  *Include subfolders* scans the whole tree; symbolic links are never followed.
+. *Review*: check the patterns to clean, or use the checkbox in the header for all of them.
+  Selecting a row shows its files on the right, where single files can be excluded.
+  The tiles above sum up the files found and the space that will be freed.
+. *Clean*: with *Move to system trash* on, the files can be restored from the trash; otherwise they are deleted for good
+  and the button turns red. Either way a confirmation is asked first.
+  The progress is shown at the bottom, and a clean can be stopped; the folder is scanned again when it ends.
 
-* *Use System Trash* By activating this option, you will exploit the `java.awt.Desktop` class and its `moveToTrash` method to remove the selected file and put them into the system trash. This option could be disabled if the trashing capability is not supported by the current system (this is checked with `Desktop.isSupported` method)
-* *Recurse in subfolders* With this option the deletion process go down into every subdirectory, searching for the selected extensions and deleting them.
+The trash option is available only where Java supports it (`Desktop.Action.MOVE_TO_TRASH`).
+
+=== The folder field
+
+The folder field completes the path as you type and remembers the folders opened recently.
+
+[cols="1,3"]
+|===
+|`Ctrl+Space`, `Tab` |complete the typed path, showing the matching subfolders
+|`Ctrl+Shift+Space` |show all the recent folders
+|`Shift+Enter` |accept the first suggestion
+|`Shift+Backspace` |remove the last folder of the path
+|`Esc` |close the suggestions
+|===
+
+== History
+
+Every clean is recorded: when, where, which files, how much space, and whether the files went to the trash or were deleted.
+The *History* page lists the cleanings of a chosen period with their totals; selecting one shows its files.
+A single cleaning, or all those of the period, can be removed from the history: the files are not affected.
+
+image::docs/history.png[The history, in the dark theme]
 
 == Cleaning profiles
-A profile decides which files are offered for deletion. _All extensions_ lists every extension found in the folder; the other profiles are read from the `.properties` files in `~/.mthApp/JFC/profiles`, one profile per file. The built-in profiles are copied there when missing, so they can be freely edited:
 
-* _LaTeX auxiliary files_: `.aux`, `.log`, `.toc`, `.synctex.gz`, … next to a `.tex` file with the same name
-* _LilyPond output_: MIDI, PostScript and preview files next to a `.ly` file with the same name
-* _Python bytecode_: `.pyc` and `.pyo` files
-* _System clutter_: `.DS_Store`, `Thumbs.db` and the other thumbnail caches
-* _Backups and temporary files_: `*~`, `.bak`, `.orig`, `.swp`, `.tmp`, …; nothing is preselected
+A profile decides which files are offered. _All extensions_ lists every extension found in the folder, with nothing preselected.
+The other profiles are read from the `.properties` files in `~/.mthApp/JFC/profiles`, one profile per file.
+The buttons next to the profile list open this folder and reload the profiles after an edit.
+A file with errors is skipped, and a warning icon next to the list explains what is wrong.
+
+=== Built-in profiles
+
+[cols="1,3"]
+|===
+|LaTeX auxiliary files |`.aux`, `.log`, `.toc`, `.bbl`, `.synctex.gz`, `.fdb_latexmk`, beamer, index and glossary files, … next to a `.tex` file with the same name
+|LilyPond output |MIDI, PostScript, previews and the files of the EPS backend, next to a `.ly` file with the same name; the PDF is kept
+|Python bytecode |`.pyc`, `.pyo`
+|System clutter |`.DS_Store`, the `._` metadata files of macOS, `Thumbs.db` and the other thumbnail caches of Windows
+|Backups and temporary files |`*~`, `.bak`, `.orig`, `.swp`, `.tmp`, …, Emacs autosaves and the lock files left by Microsoft Office and LibreOffice; nothing is preselected
+|===
+
+The built-in profiles are copied into the profile folder only when missing: edit them freely, or delete one to get the
+original back with the next reload (a new version of Residue may bring new patterns).
+
+=== Writing a profile
 
 [source,properties]
 ----
 name=LaTeX auxiliary files
+name_it=File ausiliari di LaTeX
 source=tex
 preselect=true
 patterns=*.aux, *.log, *.toc, \
          *.synctex.gz, *-blx.bib
 ----
 
-* `patterns` (required): comma separated, each one `*` followed by a suffix (`*.aux`), or a whole file name (`Thumbs.db`)
-* `source` (optional): a file matches only if a file with the same base name and this extension is next to it, e.g. `main.aux` only if `main.tex` exists; it does not apply to whole file names
-* `preselect` (optional, default `true`): select the matching rules right after a scan
-* `name` (optional, default: the file name): the name shown in the application; `name_it`, `name_de`, … give it in other languages
+`patterns` (required):: comma separated file names, each with at most one `*` standing for any text, of at least one character.
+Names are compared ignoring case.
++
+[cols="1,1,2"]
+|===
+|Pattern |Kind |Selects
 
-The buttons next to the profile list open the profile folder and reload the profiles. A file with errors is skipped and reported by a warning icon.
+|`*.aux` |suffix |`main.aux`, `chapter1.aux`
+|`~$*` |prefix |`~$report.docx`
+|`.~lock.*#` |prefix and suffix |`.~lock.notes.odt#`
+|`Thumbs.db` |whole name |`Thumbs.db`
+|===
++
+A whole name wins over the patterns; among the patterns matching a file, the longest one wins.
 
-== Installation and run
-Residue needs a Java runtime 17 or newer. It is tested mainly on Windows.
+`source` (optional):: the extension of a file that must exist next to a match, with the same base name:
+with `source=tex`, `main.aux` is selected only if `main.tex` is in the same folder.
+It applies only to the suffix patterns, those starting with `*`.
+
+`preselect` (optional, default `true`):: whether the patterns found are checked right after a scan.
+
+`name` (optional, default: the file name):: the name shown in the application.
+`name_it`, `name_de`, … give it in other languages.
+
+== Appearance and language
+
+The buttons at the bottom of the side bar choose the theme: follow the system, light or dark.
+The application is in English and Italian, following the language of the system.
+
+== Where the data is kept
+
+Everything is in `~/.mthApp/JFC`:
+
+* `preferences.properties`: the last folder, profile and options, the theme, the window size and the recent folders;
+* `history.tsv`: the history of the cleanings, one line for each file removed;
+* `profiles/`: the cleaning profiles.
+
+== Installation
+
+Residue needs Java 17 or newer. It is tested mainly on Windows.
 
 * *Windows*: run `residue.exe`; if no suitable Java is found, it offers to download one.
 * *Any system*: run `java -jar residue.jar`.
 
-Both files are built with `mvn -P dist package` and written to `target/`: `residue.jar` contains all the dependencies, `residue.exe` is a launch4j wrapper around it with the application icon. Releases are published on the https://github.com/sesquialtera87/JFileCleaner/releases[release page].
+Releases are published on the https://github.com/sesquialtera87/JFileCleaner/releases[release page].
+
+== Building
+
+Residue is written in Kotlin, with a Swing interface based on https://www.formdev.com/flatlaf/[FlatLaf] and MigLayout,
+and icons from https://tabler.io/icons[Tabler Icons]. It is built with Maven:
+
+* `mvn package` compiles the application;
+* `mvn -P dist package` also writes `target/residue.jar`, with all the dependencies, and `target/residue.exe`,
+  a https://launch4j.sourceforge.net/[launch4j] wrapper around it with the application icon;
+* `mvn verify` checks the code style with ktlint, and `mvn ktlint:format` fixes it.
+
+The version is set in two places, to be kept equal: `app.version` in `pom.xml` and in `application.properties`.
+
+== License
+
+Residue is released under the MIT License, whose text is at the top of each source file.
