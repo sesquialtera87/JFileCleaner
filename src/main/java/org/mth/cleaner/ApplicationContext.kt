@@ -55,7 +55,7 @@ object ApplicationContext {
 
     /** The main window, set when it opens */
     @JvmStatic
-    lateinit var FRAME: JFrame
+    lateinit var frame: JFrame
         private set
 
     /** Recently used folders, most recent first */
@@ -116,38 +116,38 @@ object ApplicationContext {
      */
     @Suppress("HardCodedStringLiteral")
     private fun openFrame(preferences: Properties, bounds: Rectangle?) {
-        val frame = FlatLightUI()
+        val window = FlatLightUI()
 
         if (bounds != null) {
-            frame.bounds = bounds
+            window.bounds = bounds
         } else {
             val width = preferences.getProperty("frame.width", "1140").toInt()
             val height = preferences.getProperty("frame.height", "700").toInt()
-            frame.preferredSize = Dimension(width, height)
-            frame.pack()
-            frame.setLocationRelativeTo(null)
+            window.preferredSize = Dimension(width, height)
+            window.pack()
+            window.setLocationRelativeTo(null)
         }
 
-        frame.addWindowListener(object : WindowAdapter() {
-            override fun windowOpened(e: WindowEvent) = frame.injectPreferences(preferences)
+        window.addWindowListener(object : WindowAdapter() {
+            override fun windowOpened(e: WindowEvent) = window.injectPreferences(preferences)
 
-            override fun windowClosing(e: WindowEvent) = storePreferences(collectPreferences(frame))
+            override fun windowClosing(e: WindowEvent) = storePreferences(collectPreferences(window))
         })
 
         val icons = Icons.windowImages()
-        frame.iconImages = icons
+        window.iconImages = icons
         if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE))
             Taskbar.getTaskbar().iconImage = icons.last() // macOS dock
 
-        FRAME = frame
-        frame.isVisible = true
+        frame = window
+        window.isVisible = true
     }
 
     /**
      * Applies a new theme: the window is built again with the current state, at the same place
      */
     fun switchTheme(choice: ThemeChoice) {
-        val old = FRAME as FlatLightUI
+        val old = frame as FlatLightUI
         val preferences = collectPreferences(old)
 
         Themes.install(choice)

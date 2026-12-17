@@ -1,13 +1,20 @@
 package org.mth.cleaner.ui
 
+import java.awt.BorderLayout
+import java.awt.Dimension
+import java.util.Properties
+import javax.swing.Icon
+import javax.swing.JButton
+import javax.swing.JComponent
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.SwingConstants
+import javax.swing.SwingUtilities
+import javax.swing.UIManager
+import javax.swing.border.EmptyBorder
 import net.miginfocom.swing.MigLayout
 import org.mth.cleaner.ApplicationContext.i18nString
 import org.mth.execute
-import java.awt.BorderLayout
-import java.awt.Dimension
-import java.util.*
-import javax.swing.*
-import javax.swing.border.EmptyBorder
 
 class Drawer(val scenePanel: JPanel) : JPanel() {
 

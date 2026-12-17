@@ -26,13 +26,6 @@
 package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
-import net.miginfocom.swing.MigLayout
-import org.mth.cleaner.ApplicationContext.FRAME
-import org.mth.cleaner.ApplicationContext.i18nString
-import org.mth.getFormattedSize
-import org.mth.history.DeletionRecord
-import org.mth.history.HistoryStore
-import org.tinylog.Logger
 import java.awt.CardLayout
 import java.awt.Color
 import java.awt.Component
@@ -44,7 +37,20 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import javax.swing.*
+import javax.swing.DefaultComboBoxModel
+import javax.swing.DefaultListCellRenderer
+import javax.swing.JButton
+import javax.swing.JComboBox
+import javax.swing.JLabel
+import javax.swing.JList
+import javax.swing.JOptionPane
+import javax.swing.JPanel
+import javax.swing.JTable
+import javax.swing.ListSelectionModel
+import javax.swing.RowSorter
+import javax.swing.SortOrder
+import javax.swing.SwingConstants
+import javax.swing.UIManager
 import javax.swing.border.EmptyBorder
 import javax.swing.border.MatteBorder
 import javax.swing.table.AbstractTableModel
@@ -52,6 +58,13 @@ import javax.swing.table.DefaultTableCellRenderer
 import javax.swing.table.TableRowSorter
 import kotlin.io.path.Path
 import kotlin.io.path.name
+import net.miginfocom.swing.MigLayout
+import org.mth.cleaner.ApplicationContext.frame
+import org.mth.cleaner.ApplicationContext.i18nString
+import org.mth.getFormattedSize
+import org.mth.history.DeletionRecord
+import org.mth.history.HistoryStore
+import org.tinylog.Logger
 
 /**
  * The history of the cleanings: one row for each cleaning, its files in the panel on the right.
@@ -410,7 +423,7 @@ class HistoryPanel : Drawer.Scene() {
             (it.getListCellRendererComponent(JList(), period, -1, false, false) as JLabel).text
         })
 
-        if (JOptionPane.showConfirmDialog(FRAME, message, i18nString("app.name"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
+        if (JOptionPane.showConfirmDialog(frame, message, i18nString("app.name"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
             return
 
         forget(shown.map { it.timestamp }.toSet())

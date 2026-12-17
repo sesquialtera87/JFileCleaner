@@ -26,8 +26,19 @@
 package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.ui.FlatUIUtils
-import java.awt.*
-import javax.swing.*
+import java.awt.BorderLayout
+import java.awt.Color
+import java.awt.Dimension
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.RenderingHints
+import javax.swing.Box
+import javax.swing.BoxLayout
+import javax.swing.Icon
+import javax.swing.JComponent
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.UIManager
 import javax.swing.border.EmptyBorder
 
 /**

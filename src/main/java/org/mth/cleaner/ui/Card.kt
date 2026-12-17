@@ -25,7 +25,12 @@
 
 package org.mth.cleaner.ui
 
-import java.awt.*
+import java.awt.BorderLayout
+import java.awt.Color
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.LayoutManager
+import java.awt.RenderingHints
 import javax.swing.JPanel
 import javax.swing.UIManager
 import javax.swing.border.EmptyBorder

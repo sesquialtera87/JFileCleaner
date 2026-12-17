@@ -25,17 +25,32 @@
 
 package org.mth.cleaner.ui
 
-import org.mth.cleaner.ApplicationContext
-import org.mth.execute
-import org.tinylog.Logger
-import java.awt.*
-import java.awt.event.*
+import java.awt.BorderLayout
+import java.awt.Dimension
+import java.awt.GridLayout
+import java.awt.KeyboardFocusManager
+import java.awt.event.ActionEvent
+import java.awt.event.ActionListener
+import java.awt.event.FocusEvent
+import java.awt.event.FocusListener
+import java.awt.event.KeyEvent
+import java.awt.event.MouseEvent
+import java.awt.event.MouseListener
+import java.awt.event.MouseMotionListener
 import java.io.File
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.util.function.Consumer
-import javax.swing.*
+import javax.swing.AbstractAction
+import javax.swing.Icon
+import javax.swing.JFrame
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.JTextField
+import javax.swing.JWindow
 import javax.swing.KeyStroke.getKeyStroke
+import javax.swing.SwingUtilities
+import javax.swing.UIManager
 import javax.swing.border.EmptyBorder
 import javax.swing.border.LineBorder
 import javax.swing.event.DocumentEvent
@@ -43,6 +58,9 @@ import javax.swing.event.DocumentListener
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import kotlin.math.min
+import org.mth.cleaner.ApplicationContext
+import org.mth.execute
+import org.tinylog.Logger
 
 class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner), FocusListener {
 

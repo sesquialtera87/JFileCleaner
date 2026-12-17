@@ -25,13 +25,14 @@
 
 package org.mth.cleaner
 
-import org.tinylog.Logger
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.*
+import java.util.Locale
+import java.util.Properties
 import kotlin.io.path.nameWithoutExtension
+import org.tinylog.Logger
 
 /**
  * Cleaning profiles, read from the `.properties` files of [folder], one profile per file:

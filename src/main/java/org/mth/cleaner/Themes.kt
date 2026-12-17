@@ -89,8 +89,10 @@ object Themes {
         false
     }
 
-    /** Output of a command, or null if it fails or takes more than two seconds */
-    /** Output goes to a temp file: a daemon spawned by the command could keep a pipe open forever. */
+    /**
+     * Output of a command, or null if it fails or takes more than two seconds.
+     * The output goes to a temp file: a daemon spawned by the command could keep a pipe open forever.
+     */
     private fun run(vararg command: String): String? {
         val out = File.createTempFile("jfc-theme", ".txt")
         try {

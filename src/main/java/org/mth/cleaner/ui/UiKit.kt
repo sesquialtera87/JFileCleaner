@@ -27,15 +27,22 @@ package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
 import com.formdev.flatlaf.ui.FlatUIUtils
-import org.mth.getFormattedSize
 import java.awt.Color
 import java.awt.Component
 import java.awt.Font
-import javax.swing.*
+import javax.swing.BorderFactory
+import javax.swing.JButton
+import javax.swing.JComponent
+import javax.swing.JLabel
+import javax.swing.JScrollPane
+import javax.swing.JTable
+import javax.swing.SwingConstants
+import javax.swing.UIManager
 import javax.swing.border.EmptyBorder
 import javax.swing.border.MatteBorder
 import javax.swing.table.DefaultTableCellRenderer
 import javax.swing.table.TableCellRenderer
+import org.mth.getFormattedSize
 
 /*
  * Small building blocks shared by the scenes of the application.
