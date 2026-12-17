@@ -34,6 +34,7 @@ import kotlin.io.path.name
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -105,5 +106,56 @@ class RuleProfileTest {
     fun `all extensions makes a rule for each extension`() {
         assertEquals(".pdf", AllExtensions.match(file("Paper.PDF"))?.label)
         assertNull(AllExtensions.match(file("Makefile")))
+    }
+
+    /** The files found by [profile] in a recursive scan of [root], as paths relative to it with `/` */
+    private fun scanned(profile: Profile, root: Path = dir): List<String> =
+        scanFolder(root, true, profile).flatMap { it.files }.map { root.relativize(it.path).joinToString("/") }.sorted()
+
+    @Test
+    fun `version control folders are skipped by every profile`() {
+        file(".git/objects/pack.tmp")
+        file(".svn/entries.tmp")
+        file(".hg/store.tmp")
+        file("src/.git/nested.tmp")
+        file("work.tmp")
+
+        assertEquals(listOf("work.tmp"), scanned(AllExtensions))
+        assertEquals(listOf("work.tmp"), scanned(RuleProfile("t", "T", listOf(Rule(".tmp")))))
+    }
+
+    @Test
+    fun `the folders skipped by a profile are not entered at any depth`() {
+        val profile = RuleProfile(
+            "t",
+            "T",
+            listOf(Rule(".pyc")),
+            skipped = listOf(Rule(".venv", exact = true, label = ".venv"), Rule(".egg-info", label = "*.egg-info")),
+        )
+        file(".venv/lib/a.pyc")
+        file("tools/.venv/b.pyc")
+        file("pkg.egg-info/c.pyc")
+        file("src/__pycache__/d.pyc")
+        file("my.venv/e.pyc")
+
+        assertEquals(listOf("my.venv/e.pyc", "src/__pycache__/d.pyc"), scanned(profile))
+    }
+
+    @Test
+    fun `folder names are compared ignoring case`() {
+        val profile = RuleProfile("t", "T", listOf(Rule(".tmp")), skipped = listOf(Rule("node_modules", exact = true)))
+        assertTrue(profile.skipsFolder(".GIT"))
+        assertTrue(profile.skipsFolder("Node_Modules"))
+        assertFalse(profile.skipsFolder(".git2"))
+    }
+
+    @Test
+    fun `the scanned folder is never skipped`() {
+        val root = dir.resolve("node_modules")
+        file("node_modules/a.tmp")
+        file("node_modules/node_modules/b.tmp")
+        val profile = RuleProfile("t", "T", listOf(Rule(".tmp")), skipped = listOf(Rule("node_modules", exact = true)))
+
+        assertEquals(listOf("a.tmp"), scanned(profile, root))
     }
 }

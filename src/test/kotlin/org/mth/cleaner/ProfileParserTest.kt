@@ -33,6 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProfileParserTest {
 
@@ -113,5 +114,30 @@ class ProfileParserTest {
         invalid("preselect=maybe\npatterns=*.aux")
         invalid("source=a*b\npatterns=*.aux")
         invalid("patterns=*.aux", id = AllExtensions.id)
+    }
+
+    @Test
+    fun `skipped folders use the syntax of the patterns`() {
+        val skipped = parse("patterns=*.pyc\nskip=.venv, *.egg-info, build-*, .VENV").skipped
+        assertEquals(listOf(".venv", "*.egg-info", "build-*"), skipped.map { it.pattern })
+        assertEquals(listOf(true, false, false), skipped.map { it.exact })
+    }
+
+    @Test
+    fun `the source does not apply to skipped folders`() {
+        assertNull(parse("source=tex\npatterns=*.aux\nskip=*.d").skipped.single().source)
+    }
+
+    @Test
+    fun `without skip no folder is skipped but version control`() {
+        val profile = parse("patterns=*.aux")
+        assertEquals(emptyList(), profile.skipped)
+        assertTrue(profile.skipsFolder(".git"))
+        assertFalse(profile.skipsFolder("build"))
+    }
+
+    @Test
+    fun `invalid skipped folders are rejected`() {
+        listOf("*", "a*b*", "dir/sub", "a?").forEach { invalid("patterns=*.aux\nskip=$it") }
     }
 }

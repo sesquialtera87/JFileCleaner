@@ -67,4 +67,11 @@ class RuleTest {
     fun `the label defaults to the suffix`() {
         assertEquals(".aux", Rule(".aux").label)
     }
+
+    @Test
+    fun `the pattern is written as in a profile`() {
+        assertEquals("*.aux", Rule(".aux").pattern)
+        assertEquals("~$*", Rule("", label = "~$*", prefix = "~$").pattern)
+        assertEquals("Thumbs.db", Rule("thumbs.db", exact = true, label = "Thumbs.db").pattern)
+    }
 }
