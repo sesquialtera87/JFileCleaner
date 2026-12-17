@@ -26,9 +26,10 @@
 package org.mth.cleaner
 
 import com.formdev.flatlaf.FlatLaf
-import org.mth.cleaner.ui.FlatLightUI
 import org.mth.cleaner.ui.Icons
+import org.mth.cleaner.ui.MainWindow
 import org.mth.cleaner.ui.PathChronologyItem
+import org.mth.cleaner.ui.installFonts
 import org.tinylog.Logger
 import java.awt.Dimension
 import java.awt.Rectangle
@@ -93,7 +94,7 @@ object ApplicationContext {
      * All the preferences: the ones of the window plus the folder chronology and the theme
      */
     @Suppress("HardCodedStringLiteral")
-    private fun collectPreferences(frame: FlatLightUI) = Properties().apply {
+    private fun collectPreferences(frame: MainWindow) = Properties().apply {
         putAll(frame.getPreferences())
         setProperty("theme", Themes.choice.id)
         setProperty("chronology.count", pathChronology.size.toString())
@@ -117,7 +118,7 @@ object ApplicationContext {
      */
     @Suppress("HardCodedStringLiteral")
     private fun openFrame(preferences: Properties, bounds: Rectangle?) {
-        val window = FlatLightUI()
+        val window = MainWindow()
 
         if (bounds != null) {
             window.bounds = bounds
@@ -149,7 +150,7 @@ object ApplicationContext {
      * Applies a new theme: the window is built again with the current state, at the same place
      */
     fun switchTheme(choice: ThemeChoice) {
-        val old = frame as FlatLightUI
+        val old = frame as MainWindow
         val preferences = collectPreferences(old)
 
         Themes.install(choice)
@@ -181,7 +182,7 @@ object ApplicationContext {
     fun main(args: Array<String>) {
         val preferences = loadPreferences()
 
-        FlatLightUI.installFont()
+        installFonts()
         FlatLaf.registerCustomDefaultsSource("org.mth.cleaner") // NON-NLS
         Themes.install(ThemeChoice.of(preferences.getProperty("theme"))) // NON-NLS
 

@@ -27,6 +27,7 @@ package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
 import com.formdev.flatlaf.ui.FlatUIUtils
+import com.formdev.flatlaf.util.FontUtils
 import org.mth.getFormattedSize
 import java.awt.Color
 import java.awt.Component
@@ -143,5 +144,12 @@ class NumberRenderer(private val isSize: Boolean) : DefaultTableCellRenderer() {
         border = EmptyBorder(0, 0, 0, 12)
         text = if (isSize) (value as Long).getFormattedSize() else "%,d".format(value as Int)
         return this
+    }
+}
+
+/** Registers the Outfit fonts bundled with the application */
+fun installFonts() {
+    listOf("Regular", "Bold", "SemiBold", "Light", "Medium").forEach {
+        FontUtils.installFont(object {}.javaClass.classLoader.getResource("org/mth/font/Outfit-$it.ttf")) // NON-NLS
     }
 }
