@@ -1,7 +1,6 @@
 package org.mth.cleaner.ui
 
 import net.miginfocom.swing.MigLayout
-import org.mth.cleaner.ApplicationContext.getSvgIcon
 import org.mth.cleaner.ApplicationContext.i18nString
 import org.mth.execute
 import java.awt.BorderLayout
@@ -99,18 +98,18 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         preferredSize = minimumSize
 
         val appIconLabel = JLabel().apply {
-            icon = getSvgIcon("clear.svg", 46, 46)
+            icon = Icons.logo(46)
             horizontalAlignment = SwingConstants.CENTER
         }
 
         val appNameLabel = JLabel().apply {
-            text = i18nString("app.shortName")
+            text = i18nString("app.name")
             horizontalAlignment = SwingConstants.CENTER
             font = UIManager.getFont("h1.regular.font")
         }
 
         val versionLabel = JLabel().apply {
-            text = "<html>%s<br/>%s".format(i18nString("app.name"), i18nString("app.versionLabel").format(i18nString("app.version"))) // NON-NLS
+            text = i18nString("app.versionLabel").format(i18nString("app.version"))
             font = UIManager.getFont("medium.font")
             horizontalAlignment = SwingConstants.CENTER
             border = EmptyBorder(0, 0, 15, 0)

@@ -26,10 +26,10 @@
 package org.mth.cleaner;
 
 import com.formdev.flatlaf.FlatLaf;
-import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.mth.cleaner.ui.FlatLightUI;
+import org.mth.cleaner.ui.Icons;
 import org.mth.cleaner.ui.PathChronologyItem;
 import org.tinylog.Logger;
 
@@ -94,14 +94,6 @@ public class ApplicationContext {
     @NotNull
     public static String i18nString(String key) {
         return getBundle().getString(key);
-    }
-
-    public static ImageIcon getSvgIcon(String icon, int w, int h) {
-        try {
-            return new FlatSVGIcon(ApplicationContext.getResourceAsStream(icon)).derive(w, h);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
     }
 
     @NotNull
@@ -169,6 +161,11 @@ public class ApplicationContext {
                 storePreferences(collectPreferences(frame));
             }
         });
+
+        var icons = Icons.INSTANCE.windowImages();
+        frame.setIconImages(icons);
+        if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE))
+            Taskbar.getTaskbar().setIconImage(icons.get(icons.size() - 1)); // macOS dock
 
         FRAME = frame;
         frame.setVisible(true);

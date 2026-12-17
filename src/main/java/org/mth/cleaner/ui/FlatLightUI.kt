@@ -71,7 +71,7 @@ class FlatLightUI : JFrame() {
      * Rows of the main table, one for each rule matching at least a file.
      * The files excluded in the preview are left out of counts, sizes and deletion.
      */
-    private inner class RuleTableModel : AbstractTableModel() {
+    private class RuleTableModel : AbstractTableModel() {
         private val rows = mutableListOf<RuleRow>()
 
         private val excluded = HashSet<Path>()

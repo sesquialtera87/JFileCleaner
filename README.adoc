@@ -1,6 +1,8 @@
-= JFC - The Java File Extension Cleaner
+= Residue
 Mattia Marelli <sesquialtera87@gmail.org>;
 v1.0, 2025-03-17
+
+_Residue (formerly JFileCleaner) clears away the leftovers of your tools: auxiliary, temporary and generated files._
 
 Born from the need to bulk-delete a certain amount of useless files derived from some compilers tools, this simple application show the file-extensions contained into the selected directory to easily remove them.
 
