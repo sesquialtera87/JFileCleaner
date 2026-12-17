@@ -47,4 +47,9 @@ patterns=*.aux, *.log, *.toc, \
 The buttons next to the profile list open the profile folder and reload the profiles. A file with errors is skipped and reported by a warning icon.
 
 == Installation and run
-Currently the application is tested only on Windows and run with a JRE not lower than 17. The zipped package can be downloaded from the https://github.com/sesquialtera87/JFileCleaner/releases[release page] and could be extracted wherever you want on your local filesystem. The application then can be launched by running the `JFileCleaner.jar` or through the `exe` provided in the package.
+Residue needs a Java runtime 17 or newer. It is tested mainly on Windows.
+
+* *Windows*: run `residue.exe`; if no suitable Java is found, it offers to download one.
+* *Any system*: run `java -jar residue.jar`.
+
+Both files are built with `mvn -P dist package` and written to `target/`: `residue.jar` contains all the dependencies, `residue.exe` is a launch4j wrapper around it with the application icon. Releases are published on the https://github.com/sesquialtera87/JFileCleaner/releases[release page].

@@ -34,7 +34,8 @@ import com.formdev.flatlaf.ui.FlatUIUtils
 import com.formdev.flatlaf.util.FontUtils
 import net.miginfocom.swing.MigLayout
 import org.mth.cleaner.ApplicationContext
-import org.mth.cleaner.ApplicationContext.*
+import org.mth.cleaner.ApplicationContext.addToChronology
+import org.mth.cleaner.ApplicationContext.i18nString
 import org.mth.cleaner.*
 import org.mth.cleaner.ui.FlatLightUI.Companion.installFont
 import org.mth.getFormattedSize

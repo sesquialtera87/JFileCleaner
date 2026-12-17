@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mattia Marelli
+ * Copyright (c) 2026 Mattia Marelli
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -23,202 +23,169 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package org.mth.cleaner;
+package org.mth.cleaner
 
-import com.formdev.flatlaf.FlatLaf;
-import org.jetbrains.annotations.NonNls;
-import org.jetbrains.annotations.NotNull;
-import org.mth.cleaner.ui.FlatLightUI;
-import org.mth.cleaner.ui.Icons;
-import org.mth.cleaner.ui.PathChronologyItem;
-import org.tinylog.Logger;
+import com.formdev.flatlaf.FlatLaf
+import org.mth.cleaner.ui.FlatLightUI
+import org.mth.cleaner.ui.Icons
+import org.mth.cleaner.ui.PathChronologyItem
+import org.tinylog.Logger
+import java.awt.Dimension
+import java.awt.Rectangle
+import java.awt.Taskbar
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Properties
+import java.util.ResourceBundle
+import javax.swing.JFrame
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Path;
-import java.util.*;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+/**
+ * Entry point and application-wide state: user folder, preferences, recent folders and the main window
+ */
+object ApplicationContext {
 
-import static org.mth.cleaner.ui.FlatLightUI.installFont;
+    /** Folder of the user data: preferences, history and profiles */
+    @JvmField
+    val APP_FOLDER: Path = Path.of(System.getProperty("user.home"), ".mthApp", "JFC").also { it.toFile().mkdirs() } // NON-NLS
 
-public class ApplicationContext {
+    private val PREFERENCES_FILE: Path = APP_FOLDER.resolve("preferences.properties") // NON-NLS
 
-    public static final boolean DEBUG = false;
-    public static final Path APP_FOLDER;
+    /** The main window, set when it opens */
+    @JvmStatic
+    lateinit var FRAME: JFrame
+        private set
 
-    static {
-        if (DEBUG)
-            APP_FOLDER = Path.of("C:\\Users\\matti\\OneDrive\\Documenti\\Java\\JFileCleaner\\src\\main\\resources\\prefs");
-        else {
-            APP_FOLDER = Path.of(System.getProperty("user.home"), ".mthApp", "JFC");
-            //noinspection ResultOfMethodCallIgnored
-            APP_FOLDER.toFile().mkdirs();
-        }
+    /** Recently used folders, most recent first */
+    private val pathChronology = mutableListOf<PathChronologyItem>()
+
+    fun addToChronology(path: Path) {
+        val now = System.currentTimeMillis()
+        val item = pathChronology.firstOrNull { it.path == path }
+
+        if (item == null)
+            pathChronology += PathChronologyItem(path, now)
+        else
+            item.timestamp = now
+
+        pathChronology.sortByDescending { it.timestamp }
     }
 
-    public static final Path PREFERENCES_FILE = APP_FOLDER.resolve("preferences.properties");
-    public static JFrame FRAME;
-    public static final ExecutorService jobExecutor = Executors.newSingleThreadExecutor();
-    private static final List<PathChronologyItem> pathChronology = new ArrayList<>();
+    fun getChronology(maxElementCount: Int): List<PathChronologyItem> = pathChronology.take(maxElementCount)
 
-    public static void addToChronology(Path path) {
-        Optional<PathChronologyItem> item = pathChronology.stream()
-                .filter(pathChronologyItem -> pathChronologyItem.getPath().equals(path))
-                .findAny();
+    fun getBundle(): ResourceBundle = ResourceBundle.getBundle("org.mth.cleaner.application") // NON-NLS
 
-        if (item.isEmpty()) {
-            pathChronology.add(new PathChronologyItem(path, System.currentTimeMillis()));
-        } else {
-            item.get().setTimestamp(System.currentTimeMillis());
-        }
+    fun i18nString(key: String): String = getBundle().getString(key)
 
-        pathChronology.sort(Comparator.comparingLong(PathChronologyItem::getTimestamp).reversed());
-    }
-
-    public static Collection<PathChronologyItem> getChronology(int maxElementCount) {
-        return pathChronology.stream().limit(maxElementCount).toList();
-    }
-
-    public static ResourceBundle getBundle() {
-        return ResourceBundle.getBundle("org.mth.cleaner.application");
-    }
-
-    @NotNull
-    public static String i18nString(String key) {
-        return getBundle().getString(key);
-    }
-
-    @NotNull
-    private static Properties loadPreferences() {
-        var properties = new Properties();
-
+    private fun loadPreferences() = Properties().apply {
+        if (Files.notExists(PREFERENCES_FILE)) return@apply // first run
         try {
-            properties.load(new FileInputStream(PREFERENCES_FILE.toFile()));
-        } catch (IOException e) {
-            Logger.error("Cannot load application preferences");
+            Files.newInputStream(PREFERENCES_FILE).use { load(it) }
+        } catch (e: IOException) {
+            Logger.error(e, "Cannot load application preferences") // NON-NLS
         }
-        return properties;
     }
 
     /**
      * All the preferences: the ones of the window plus the folder chronology and the theme
      */
-    private static Properties collectPreferences(@NotNull FlatLightUI frame) {
-        var props = new Properties();
-        props.putAll(frame.getPreferences());
-        props.setProperty("theme", Themes.INSTANCE.getChoice().getId()); //NON-NLS
-        props.setProperty("chronology.count", Integer.toString(pathChronology.size())); //NON-NLS
+    @Suppress("HardCodedStringLiteral")
+    private fun collectPreferences(frame: FlatLightUI) = Properties().apply {
+        putAll(frame.getPreferences())
+        setProperty("theme", Themes.choice.id)
+        setProperty("chronology.count", pathChronology.size.toString())
 
-        for (int i = 0; i < pathChronology.size(); i++) {
-            PathChronologyItem item = pathChronology.get(i);
-            props.setProperty("chronology.%d.path".formatted(i), item.getPath().normalize().toString()); //NON-NLS
-            props.setProperty("chronology.%d.timestamp".formatted(i), Long.toString(item.getTimestamp())); //NON-NLS
+        pathChronology.forEachIndexed { i, item ->
+            setProperty("chronology.$i.path", item.path.normalize().toString())
+            setProperty("chronology.$i.timestamp", item.timestamp.toString())
         }
-        return props;
     }
 
-    private static void storePreferences(@NotNull Properties props) {
-        try (var out = new FileOutputStream(PREFERENCES_FILE.toFile())) {
-            props.store(out, null);
-        } catch (IOException ex) {
-            Logger.error(ex);
+    private fun storePreferences(props: Properties) {
+        try {
+            Files.newOutputStream(PREFERENCES_FILE).use { props.store(it, null) }
+        } catch (e: IOException) {
+            Logger.error(e)
         }
     }
 
     /**
      * Creates the main window, placed at [bounds] or centred when null, and applies [preferences] once it is open
      */
-    private static void openFrame(@NotNull Properties preferences, Rectangle bounds) {
-        var frame = new FlatLightUI();
+    @Suppress("HardCodedStringLiteral")
+    private fun openFrame(preferences: Properties, bounds: Rectangle?) {
+        val frame = FlatLightUI()
 
         if (bounds != null) {
-            frame.setBounds(bounds);
+            frame.bounds = bounds
         } else {
-            var width = Integer.parseInt(preferences.getProperty("frame.width", "1140")); //NON-NLS
-            var height = Integer.parseInt(preferences.getProperty("frame.height", "700")); //NON-NLS
-            frame.setPreferredSize(new Dimension(width, height));
-            frame.pack();
-            frame.setLocationRelativeTo(null);
+            val width = preferences.getProperty("frame.width", "1140").toInt()
+            val height = preferences.getProperty("frame.height", "700").toInt()
+            frame.preferredSize = Dimension(width, height)
+            frame.pack()
+            frame.setLocationRelativeTo(null)
         }
 
-        frame.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowOpened(WindowEvent e) {
-                frame.injectPreferences(preferences);
-            }
+        frame.addWindowListener(object : WindowAdapter() {
+            override fun windowOpened(e: WindowEvent) = frame.injectPreferences(preferences)
 
-            @Override
-            public void windowClosing(WindowEvent e) {
-                jobExecutor.shutdown();
-                storePreferences(collectPreferences(frame));
-            }
-        });
+            override fun windowClosing(e: WindowEvent) = storePreferences(collectPreferences(frame))
+        })
 
-        var icons = Icons.INSTANCE.windowImages();
-        frame.setIconImages(icons);
+        val icons = Icons.windowImages()
+        frame.iconImages = icons
         if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE))
-            Taskbar.getTaskbar().setIconImage(icons.get(icons.size() - 1)); // macOS dock
+            Taskbar.getTaskbar().iconImage = icons.last() // macOS dock
 
-        FRAME = frame;
-        frame.setVisible(true);
+        FRAME = frame
+        frame.isVisible = true
     }
 
     /**
      * Applies a new theme: the window is built again with the current state, at the same place
      */
-    public static void switchTheme(@NotNull ThemeChoice choice) {
-        var old = (FlatLightUI) FRAME;
-        var preferences = collectPreferences(old);
+    fun switchTheme(choice: ThemeChoice) {
+        val old = FRAME as FlatLightUI
+        val preferences = collectPreferences(old)
 
-        Themes.install(choice);
-        preferences.setProperty("theme", choice.getId()); //NON-NLS
-        storePreferences(preferences);
+        Themes.install(choice)
+        preferences.setProperty("theme", choice.id) // NON-NLS
+        storePreferences(preferences)
 
-        var bounds = old.getBounds();
-        old.dispose();
-        openFrame(preferences, bounds);
+        val bounds = old.bounds
+        old.dispose()
+        openFrame(preferences, bounds)
     }
 
-    private static void restoreChronology(@NotNull Properties properties) {
-        pathChronology.clear();
+    @Suppress("HardCodedStringLiteral")
+    private fun restoreChronology(properties: Properties) {
+        pathChronology.clear()
 
-        var c = Integer.parseInt(properties.getProperty("chronology.count", "0"));
-
-        for (int i = 0; i < c; i++) {
-            var item = new PathChronologyItem(
-                    Path.of(properties.getProperty("chronology.%d.path".formatted(i))),
-                    Long.parseLong(properties.getProperty("chronology.%d.timestamp".formatted(i)))
-            );
-            pathChronology.add(item);
+        val count = properties.getProperty("chronology.count", "0").toInt()
+        for (i in 0 until count) {
+            pathChronology += PathChronologyItem(
+                Path.of(properties.getProperty("chronology.$i.path")),
+                properties.getProperty("chronology.$i.timestamp").toLong(),
+            )
         }
 
-        // sort the list, recent folders first
-        pathChronology.sort(Comparator.comparingLong(PathChronologyItem::getTimestamp).reversed());
+        // recent folders first
+        pathChronology.sortByDescending { it.timestamp }
     }
 
-    public static InputStream getResourceAsStream(String resource) {
-        return ApplicationContext.class.getResourceAsStream(resource);
-    }
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val preferences = loadPreferences()
 
+        FlatLightUI.installFont()
+        FlatLaf.registerCustomDefaultsSource("org.mth.cleaner") // NON-NLS
+        Themes.install(ThemeChoice.of(preferences.getProperty("theme"))) // NON-NLS
 
-    public static void main(String[] args) {
-        var preferences = loadPreferences();
+        ProfileStore.reload()
+        restoreChronology(preferences)
 
-        installFont();
-        FlatLaf.registerCustomDefaultsSource("org.mth.cleaner"); //NON-NLS
-        Themes.install(ThemeChoice.of(preferences.getProperty("theme"))); //NON-NLS
-
-        ProfileStore.INSTANCE.reload();
-        restoreChronology(preferences);
-
-        openFrame(preferences, null);
+        openFrame(preferences, null)
     }
 }

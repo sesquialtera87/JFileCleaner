@@ -27,7 +27,8 @@ package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
 import net.miginfocom.swing.MigLayout
-import org.mth.cleaner.ApplicationContext.*
+import org.mth.cleaner.ApplicationContext.FRAME
+import org.mth.cleaner.ApplicationContext.i18nString
 import org.mth.getFormattedSize
 import org.mth.history.DeletionRecord
 import org.mth.history.HistoryStore

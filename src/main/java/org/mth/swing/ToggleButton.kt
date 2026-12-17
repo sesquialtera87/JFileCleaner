@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mattia Marelli
+ * Copyright (c) 2026 Mattia Marelli
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -23,224 +23,193 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package org.mth.swing;
+package org.mth.swing
 
-import org.jdesktop.animation.timing.Animator;
-import org.jdesktop.animation.timing.TimingTargetAdapter;
+import java.awt.AlphaComposite
+import java.awt.Color
+import java.awt.Dimension
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.Insets
+import java.awt.Rectangle
+import java.awt.RenderingHints
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import java.awt.geom.Area
+import java.awt.geom.Ellipse2D
+import java.awt.geom.RoundRectangle2D
+import java.awt.image.BufferedImage
+import javax.swing.JComponent
+import javax.swing.SwingUtilities
+import javax.swing.Timer
+import javax.swing.UIManager
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.geom.Area;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.RoundRectangle2D;
-import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.List;
+/**
+ * An animated on/off switch. The track and thumb colours come from the theme keys
+ * `Switch.trackColor` and `Switch.thumbColor`, the "on" colour from the foreground.
+ */
+class ToggleButton : JComponent() {
 
-public class ToggleButton extends JComponent {
+    private var selected = false
 
-    public boolean isSelected() {
-        return selected;
-    }
+    /** Position of the thumb: 0 is off, 1 is on */
+    private var animate = 0f
 
-    public void setSelected(boolean selected) {
-        if (this.selected != selected) {
-            this.selected = selected;
-            if (selected) {
-                animate = 1f;
-            } else {
-                animate = 0;
+    private var mousePress = false
+    private var mouseHover = false
+    private var imageShadow: BufferedImage? = null
+    private val shadowSize = Insets(2, 5, 8, 5)
+    private val events = mutableListOf<ToggleListener>()
+
+    private val animator = Timer(10) { animationStep() }
+    private var animationStart = 0L
+    private var startFraction = 0f
+
+    /** Changes the state without animation and without notifying the listeners */
+    var isSelected: Boolean
+        get() = selected
+        set(value) {
+            if (selected != value) {
+                selected = value
+                animate = if (value) 1f else 0f
+                repaint()
             }
-            repaint();
         }
-    }
 
-    public void setSelected(boolean selected, boolean animated) {
-        if (this.selected != selected) {
-            this.selected = selected;
-            runEventSelected();
-            if (animated) {
-                start(selected);
-            } else {
-                if (selected) {
-                    animate = 1f;
-                } else {
-                    animate = 0;
-                }
-                repaint();
-            }
-        }
-    }
-
-    public void addEventToggleSelected(ToggleListener event) {
-        this.events.add(event);
-    }
-
-    private Animator animator;
-    private float animate;
-    private boolean selected;
-    private boolean mousePress;
-    private boolean mouseHover;
-    private BufferedImage imageShadow;
-    private final Insets shadowSize = new Insets(2, 5, 8, 5);
-    private final List<ToggleListener> events = new ArrayList<>();
-
-    public ToggleButton() {
-        init();
-        initAnimator();
-    }
-
-    private void initAnimator() {
-        animator = new Animator(350, new TimingTargetAdapter() {
-            @Override
-            public void timingEvent(float fraction) {
-                if (isSelected()) {
-                    animate = fraction;
-                } else {
-                    animate = 1f - fraction;
-                }
-                repaint();
-                runEventAnimated();
-            }
-        });
-        animator.setResolution(1);
-    }
-
-    private void init() {
-        setPreferredSize(new Dimension(60, 35));
-        setBackground(new Color(255, 255, 255));
-        setForeground(new Color(156, 63, 243));
-        addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                mouseHover = true;
+    init {
+        preferredSize = Dimension(60, 35)
+        background = Color(255, 255, 255)
+        foreground = Color(156, 63, 243)
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseEntered(e: MouseEvent) {
+                mouseHover = true
             }
 
-            @Override
-            public void mouseExited(MouseEvent e) {
-                mouseHover = false;
+            override fun mouseExited(e: MouseEvent) {
+                mouseHover = false
             }
 
-            @Override
-            public void mousePressed(MouseEvent e) {
+            override fun mousePressed(e: MouseEvent) {
+                if (SwingUtilities.isLeftMouseButton(e)) mousePress = true
+            }
+
+            override fun mouseReleased(e: MouseEvent) {
                 if (SwingUtilities.isLeftMouseButton(e)) {
-                    mousePress = true;
+                    if (mousePress && mouseHover) setSelected(!selected, true)
+                    mousePress = false
                 }
             }
-
-            @Override
-            public void mouseReleased(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e)) {
-                    if (mousePress && mouseHover) {
-                        setSelected(!isSelected(), true);
-                    }
-                    mousePress = false;
-                }
-            }
-        });
+        })
     }
 
-    private void start(boolean selected) {
-        if (animator.isRunning()) {
-            float f = animator.getTimingFraction();
-            animator.stop();
-            animator.setStartFraction(1f - f);
+    /** Changes the state notifying the listeners, with the animation if [animated] */
+    fun setSelected(selected: Boolean, animated: Boolean) {
+        if (this.selected == selected) return
+
+        this.selected = selected
+        events.forEach { it.onSelected(selected) }
+        if (animated) {
+            startAnimation()
         } else {
-            animator.setStartFraction(0);
-        }
-        this.selected = selected;
-        animator.start();
-    }
-
-    private void runEventSelected() {
-        for (ToggleListener event : events) {
-            event.onSelected(selected);
+            animate = if (selected) 1f else 0f
+            repaint()
         }
     }
 
-    private void runEventAnimated() {
-        for (ToggleListener event : events) {
-            event.onAnimated(animate);
+    fun addEventToggleSelected(event: ToggleListener) {
+        events += event
+    }
+
+    /** Fraction of the animation done, from 0 to 1: linear in time, starting from [startFraction] */
+    private fun timingFraction(): Float {
+        val elapsed = (System.nanoTime() - animationStart) / 1_000_000f
+        return minOf(1f, startFraction + elapsed / ANIMATION_MS)
+    }
+
+    private fun startAnimation() {
+        // reversing a running animation starts from where it is
+        startFraction = if (animator.isRunning) 1f - timingFraction() else 0f
+        animator.stop()
+        animationStart = System.nanoTime()
+        animator.start()
+    }
+
+    private fun animationStep() {
+        val fraction = timingFraction()
+        animate = if (selected) fraction else 1f - fraction
+        repaint()
+        events.forEach { it.onAnimated(animate) }
+        if (fraction >= 1f) animator.stop()
+    }
+
+    override fun paint(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+
+        if (isOpaque) {
+            g2.color = background
+            g2.fill(Rectangle(0, 0, width, height))
+        }
+
+        val trackWidth = (width - (shadowSize.left + shadowSize.right)).toDouble()
+        val thumbSize = (height - (shadowSize.top + shadowSize.bottom)).toDouble()
+        val h = thumbSize * 0.7
+        val x = shadowSize.left.toDouble()
+        val y = shadowSize.top + (thumbSize - h) / 2
+
+        g2.translate(0, 3)
+        // track, off colour
+        g2.color = themeColor("Switch.trackColor", Color(210, 210, 210)) // NON-NLS
+        g2.fill(RoundRectangle2D.Double(x, y, trackWidth, h, h, h))
+
+        // track, on colour: up to 50% when selected
+        g2.color = foreground
+        g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, animate * 0.5f)
+        g2.fill(RoundRectangle2D.Double(x, y, trackWidth, h, h, h))
+
+        // thumb shadow, down to 50% when selected
+        g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f - animate * 0.5f)
+        val location = shadowSize.left + (trackWidth - thumbSize) * animate
+        g2.drawImage(imageShadow, location.toInt() - shadowSize.left, 0, null)
+
+        // thumb, off colour fading into the on colour
+        g2.color = themeColor("Switch.thumbColor", Color.WHITE) // NON-NLS
+        g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f - animate)
+        val area = Area(Ellipse2D.Double(location, shadowSize.top.toDouble(), thumbSize, thumbSize))
+        g2.fill(area)
+
+        g2.color = foreground
+        g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, animate)
+        g2.fill(area)
+        g2.dispose()
+
+        super.paint(g)
+    }
+
+    override fun setBounds(x: Int, y: Int, width: Int, height: Int) {
+        super.setBounds(x, y, width, height)
+        imageShadow = BufferedImage(height, height, BufferedImage.TYPE_INT_ARGB).apply {
+            val g2 = createGraphics()
+            g2.drawImage(createShadow(height), 0, 0, null)
+            g2.dispose()
         }
     }
 
-    @Override
-    public void paint(Graphics g) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-        if (isOpaque()) {
-            g2.setColor(getBackground());
-            g2.fill(new Rectangle(0, 0, getWidth(), getHeight()));
-        }
-
-        double width = getWidth() - (shadowSize.left + shadowSize.right);
-        double height = getHeight() - (shadowSize.top + shadowSize.bottom);
-        double h = height * 0.7;
-        double x = shadowSize.left;
-        double y = shadowSize.top + (height - h) / 2;
-
-        g2.translate(0,3);
-        //  Create background unselected color
-        g2.setColor(themeColor("Switch.trackColor", new Color(210, 210, 210)));
-        g2.fill(new RoundRectangle2D.Double(x, y, width, h, h, h));
-
-        //  Create background selected color
-        //  Show background selected color 50% when selected
-        g2.setColor(getForeground());
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, animate * 0.5f));
-        g2.fill(new RoundRectangle2D.Double(x, y, width, h, h, h));
-
-        //  Create image shadow
-        //  And removed shadow image opacity 50% when selected 
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f - animate * 0.5f));
-        double location = shadowSize.left + (width - height) * animate;
-        g2.drawImage(imageShadow, (int) location - shadowSize.left, 0, null);
-
-        //  Create ellipse unselected color
-        g2.setColor(themeColor("Switch.thumbColor", Color.WHITE));
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f - animate));
-        Area area = new Area(new Ellipse2D.Double(location, shadowSize.top, height, height));
-        g2.fill(area);
-
-        //  Create ellipse selected color
-        g2.setColor(getForeground());
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, animate));
-        g2.fill(area);
-        g2.dispose();
-
-        super.paint(g);
+    private fun createShadow(size: Int): BufferedImage {
+        val width = size - (shadowSize.left + shadowSize.right)
+        val height = size - (shadowSize.top + shadowSize.bottom)
+        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+        val g2 = img.createGraphics()
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.fill(Ellipse2D.Double(0.0, 0.0, width.toDouble(), height.toDouble()))
+        g2.dispose()
+        return ShadowRenderer(5, 0.5f, Color(50, 50, 50)).createShadow(img)
     }
 
-    private static Color themeColor(String key, Color fallback) {
-        Color c = UIManager.getColor(key);
-        return c != null ? c : fallback;
-    }
+    private companion object {
+        /** Duration of a full switch animation, in milliseconds */
+        const val ANIMATION_MS = 350
 
-    @Override
-    public void setBounds(int x, int y, int width, int height) {
-        super.setBounds(x, y, width, height);
-        createImageShadow();
-    }
-
-    private void createImageShadow() {
-        int height = getHeight();
-        imageShadow = new BufferedImage(height, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = imageShadow.createGraphics();
-        g2.drawImage(createShadow(height), 0, 0, null);
-        g2.dispose();
-    }
-
-    private BufferedImage createShadow(int size) {
-        int width = size - (shadowSize.left + shadowSize.right);
-        int height = size - (shadowSize.top + shadowSize.bottom);
-        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = img.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.fill(new Ellipse2D.Double(0, 0, width, height));
-        g2.dispose();
-        return new ShadowRenderer(5, 0.5f, new Color(50, 50, 50)).createShadow(img);
+        fun themeColor(key: String, fallback: Color): Color = UIManager.getColor(key) ?: fallback
     }
 }

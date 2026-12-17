@@ -21,17 +21,11 @@
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <kotlin.version>2.5.0</kotlin.version>
+        <!-- version shown in the executable's properties: keep it equal to app.version in application.properties -->
+        <app.version>1.0.0</app.version>
     </properties>
 
     <dependencies>
-        <dependency>
-            <groupId>com.sample</groupId>
-            <artifactId>TimingFramework</artifactId>
-            <version>0.55</version>
-            <scope>system</scope>
-            <systemPath>${basedir}/TimingFramework-0.55.jar</systemPath>
-        </dependency>
-
         <dependency>
             <groupId>com.miglayout</groupId>
             <artifactId>miglayout-swing</artifactId>
@@ -133,4 +127,99 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            mvn -P dist package
+            target/residue.jar: runnable jar with all the dependencies
+            target/residue.exe: Windows launcher wrapping residue.jar; needs a Java 17+ runtime
+        -->
+        <profile>
+            <id>dist</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                        <version>3.3.0</version>
+                        <executions>
+                            <execution>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>shade</goal>
+                                </goals>
+                                <configuration>
+                                    <outputFile>${project.build.directory}/residue.jar</outputFile>
+                                    <createDependencyReducedPom>false</createDependencyReducedPom>
+                                    <filters>
+                                        <filter>
+                                            <artifact>*:*</artifact>
+                                            <excludes>
+                                                <exclude>module-info.class</exclude>
+                                                <exclude>META-INF/versions/*/module-info.class</exclude>
+                                                <exclude>META-INF/*.SF</exclude>
+                                                <exclude>META-INF/*.DSA</exclude>
+                                                <exclude>META-INF/*.RSA</exclude>
+                                                <exclude>META-INF/MANIFEST.MF</exclude>
+                                            </excludes>
+                                        </filter>
+                                    </filters>
+                                    <transformers>
+                                        <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                            <mainClass>org.mth.cleaner.ApplicationContext</mainClass>
+                                            <manifestEntries>
+                                                <Multi-Release>true</Multi-Release>
+                                                <Implementation-Title>Residue</Implementation-Title>
+                                                <Implementation-Version>${app.version}</Implementation-Version>
+                                            </manifestEntries>
+                                        </transformer>
+                                        <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                    </transformers>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>com.akathist.maven.plugins.launch4j</groupId>
+                        <artifactId>launch4j-maven-plugin</artifactId>
+                        <version>2.7.0</version>
+                        <executions>
+                            <execution>
+                                <id>residue-exe</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>launch4j</goal>
+                                </goals>
+                                <configuration>
+                                    <headerType>gui</headerType>
+                                    <jar>${project.build.directory}/residue.jar</jar>
+                                    <outfile>${project.build.directory}/residue.exe</outfile>
+                                    <icon>${project.basedir}/src/dist/residue.ico</icon>
+                                    <chdir>.</chdir>
+                                    <downloadUrl>https://adoptium.net/temurin/releases/?version=21</downloadUrl>
+                                    <jre>
+                                        <path>%JAVA_HOME%;%PATH%</path>
+                                        <minVersion>17</minVersion>
+                                    </jre>
+                                    <versionInfo>
+                                        <fileVersion>${app.version}.0</fileVersion>
+                                        <txtFileVersion>${app.version}</txtFileVersion>
+                                        <fileDescription>Residue</fileDescription>
+                                        <copyright>Mattia Marelli, MIT license</copyright>
+                                        <companyName>Mattia Marelli</companyName>
+                                        <trademarks>Residue</trademarks>
+                                        <productVersion>${app.version}.0</productVersion>
+                                        <txtProductVersion>${app.version}</txtProductVersion>
+                                        <productName>Residue</productName>
+                                        <internalName>residue</internalName>
+                                        <originalFilename>residue.exe</originalFilename>
+                                    </versionInfo>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
