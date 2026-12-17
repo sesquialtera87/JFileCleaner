@@ -242,6 +242,8 @@
                                                 <Multi-Release>true</Multi-Release>
                                                 <Implementation-Title>Residue</Implementation-Title>
                                                 <Implementation-Version>${project.version}</Implementation-Version>
+                                                <!-- the same for java -jar: read from Java 22 on, ignored before -->
+                                                <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
                                             </manifestEntries>
                                         </transformer>
                                         <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
@@ -271,6 +273,10 @@
                                     <jre>
                                         <path>%JAVA_HOME%;%PATH%</path>
                                         <minVersion>17</minVersion>
+                                        <opts>
+                                            <!-- FlatLaf loads its native library for Windows: allowed without warnings on Java 24+ -->
+                                            <opt>--enable-native-access=ALL-UNNAMED</opt>
+                                        </opts>
                                     </jre>
                                     <versionInfo>
                                         <fileVersion>${project.version}.0</fileVersion>
