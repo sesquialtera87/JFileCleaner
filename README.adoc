@@ -19,7 +19,8 @@ toc::[]
 
 . *Choose a folder*: type its path, drop it on the folder field, or use *Browse*.
 . *Choose a profile*: the files it selects are grouped by pattern, with their count, size and share of the total.
-  *Include subfolders* scans the whole tree; symbolic links are never followed.
+  *Include subfolders* scans the whole tree; symbolic links are never followed, and the folders of version control
+  (`.git`, `.hg`, `.svn`, `.bzr`) are never entered, nor those the profile skips: the tooltip of the option lists them.
 . *Review*: check the patterns to clean, or use the checkbox in the header for all of them.
   Selecting a row shows its files on the right, where single files can be excluded.
   The tiles above sum up the files found and the space that will be freed.
@@ -63,9 +64,9 @@ A file with errors is skipped, and a warning icon next to the list explains what
 |===
 |LaTeX auxiliary files |`.aux`, `.log`, `.toc`, `.bbl`, `.synctex.gz`, `.fdb_latexmk`, beamer, index and glossary files, … next to a `.tex` file with the same name
 |LilyPond output |MIDI, PostScript, previews and the files of the EPS backend, next to a `.ly` file with the same name; the PDF is kept
-|Python bytecode |`.pyc`, `.pyo`
+|Python bytecode |`.pyc`, `.pyo`, outside the virtual environments (`.venv`, `venv`, `.tox`, `.nox`)
 |System clutter |`.DS_Store`, the `._` metadata files of macOS, `Thumbs.db` and the other thumbnail caches of Windows
-|Backups and temporary files |`*~`, `.bak`, `.orig`, `.swp`, `.tmp`, …, Emacs autosaves and the lock files left by Microsoft Office and LibreOffice; nothing is preselected
+|Backups and temporary files |`*~`, `.bak`, `.orig`, `.swp`, `.tmp`, …, Emacs autosaves and the lock files left by Microsoft Office and LibreOffice, outside `node_modules`; nothing is preselected
 |===
 
 The built-in profiles are copied into the profile folder only when missing: edit them freely, or delete one to get the
@@ -103,6 +104,10 @@ with `source=tex`, `main.aux` is selected only if `main.tex` is in the same fold
 It applies only to the suffix patterns, those starting with `*`.
 
 `preselect` (optional, default `true`):: whether the patterns found are checked right after a scan.
+
+`skip` (optional):: comma separated names of the subfolders not to enter when scanning subfolders, with the syntax of
+`patterns`, e.g. `skip=node_modules, .venv, *.egg-info`.
+The folder chosen for the scan is always scanned, whatever its name.
 
 `name` (optional, default: the file name):: the name shown in the application.
 `name_it`, `name_de`, … give it in other languages.

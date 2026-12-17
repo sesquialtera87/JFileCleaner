@@ -35,6 +35,7 @@ import org.mth.cleaner.ProfileStore
 import org.mth.cleaner.Rule
 import org.mth.cleaner.RuleMatch
 import org.mth.cleaner.Settings
+import org.mth.cleaner.VERSION_CONTROL_FOLDERS
 import org.mth.cleaner.scanFolder
 import org.mth.getFormattedSize
 import org.mth.swing.ToggleButton
@@ -110,6 +111,8 @@ class CleanerPanel(owner: JFrame, private val recentFolders: FolderHistory) : Dr
         onTrashChanged = { refreshSummary() },
         onStop = { currentJob?.stop() },
     )
+
+    private val recursionLabel = JLabel(i18nString("recursionOption.text"))
 
     private val recursionToggleButton = ToggleButton().apply {
         foreground = UIManager.getColor("primaryColor")
@@ -274,7 +277,7 @@ class CleanerPanel(owner: JFrame, private val recentFolders: FolderHistory) : Dr
             add(reloadProfilesButton)
             add(profileWarning, "hidemode 2") // NON-NLS
             add(JLabel(), "growx") // NON-NLS
-            add(JLabel(i18nString("recursionOption.text")))
+            add(recursionLabel)
             add(recursionToggleButton)
         }.let { add(it, "growx, wrap") } // NON-NLS
         add(tableBody, "grow, gapy 8") // NON-NLS
@@ -469,11 +472,20 @@ class CleanerPanel(owner: JFrame, private val recentFolders: FolderHistory) : Dr
         scan()
     }
 
+    /** Lists in the tooltip of the subfolder option the folders that [profile] does not enter */
+    private fun updateSkippedFolders(profile: Profile) {
+        val folders = (VERSION_CONTROL_FOLDERS + profile.skipped.map { it.pattern }).joinToString(", ")
+        val tooltip = i18nString("recursionOption.skipped").format(folders)
+        recursionLabel.toolTipText = tooltip
+        recursionToggleButton.toolTipText = tooltip
+    }
+
     /** Scans [currentDirectory] in background; a newer scan discards the results of the older ones */
     private fun scan() {
         currentScan?.cancel(true)
         ruleModel.setData(emptyList(), false)
         showTableOrMessage(i18nString("scan.running"))
+        updateSkippedFolders(profileBox.selectedItem as Profile)
 
         ScanWorker(currentDirectory, recursionToggleButton.isSelected, profileBox.selectedItem as Profile, ++scanGeneration).also {
             currentScan = it

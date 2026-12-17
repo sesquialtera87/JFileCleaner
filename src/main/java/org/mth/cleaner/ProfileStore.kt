@@ -51,6 +51,8 @@ import kotlin.io.path.nameWithoutExtension
  *   it applies only to the suffix patterns, those starting with `*`
  * - `name` (optional, default: the file name), also translated as `name_<language>`, e.g. `name_it`
  * - `preselect` (optional, default `true`)
+ * - `skip` (optional): comma separated names of the subfolders not to enter, with the syntax of `patterns`,
+ *   e.g. `node_modules, .venv`; the folders of version control, like `.git`, are always skipped
  *
  * The built-in profiles listed in `profiles/profiles.list` are copied into [folder] when missing.
  * A file with errors is skipped; the errors are collected in [errors].
@@ -151,11 +153,15 @@ object ProfileStore {
         val rules = patterns.map { pattern -> parsePattern(pattern, source) }
             .distinctBy { Triple(it.exact, it.prefix, it.suffix) }
 
+        val skipped = properties.getProperty("skip")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+            .map { pattern -> parsePattern(pattern, null) }
+            .distinctBy { Triple(it.exact, it.prefix, it.suffix) }
+
         // a translated name, e.g. name_it, wins over the plain one
         val name = sequenceOf("name_${Locale.getDefault().language}", "name")
             .mapNotNull { properties.getProperty(it)?.trim()?.ifEmpty { null } }
             .firstOrNull() ?: id
-        return RuleProfile(id, name, rules, preselect)
+        return RuleProfile(id, name, rules, preselect, skipped)
     }
 
     /** A rule from a pattern with at most one `*`: a whole name, a suffix (`*.aux`), a prefix (`~$*`) or both (`.~lock.*#`) */

@@ -58,7 +58,13 @@ data class Rule(
     } else {
         lowerName.length > prefix.length + suffix.length && lowerName.startsWith(prefix) && lowerName.endsWith(suffix)
     }
+
+    /** The pattern as written in a profile, `*` included */
+    val pattern: String get() = if (exact || prefix.isNotEmpty()) label else "*$label"
 }
+
+/** Folders of version control systems: never entered, whatever the profile */
+val VERSION_CONTROL_FOLDERS = listOf(".git", ".hg", ".svn", ".bzr") // NON-NLS
 
 /**
  * A file selected by a rule, with its size at scan time
@@ -82,6 +88,15 @@ sealed interface Profile {
 
     /** The rule matching [file], or null */
     fun match(file: Path): Rule?
+
+    /** Patterns of the folders not entered when scanning subfolders, besides [VERSION_CONTROL_FOLDERS] */
+    val skipped: List<Rule> get() = emptyList()
+
+    /** Whether a subfolder named [name] is not entered when scanning subfolders */
+    fun skipsFolder(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower in VERSION_CONTROL_FOLDERS || skipped.any { it.matches(lower) }
+    }
 }
 
 /**
@@ -102,8 +117,13 @@ object AllExtensions : Profile {
  * A fixed set of rules; an exact name wins over a pattern, and when more patterns match, the longest one
  * (prefix plus suffix) wins
  */
-class RuleProfile(override val id: String, override val name: String, rules: List<Rule>, override val preselect: Boolean = true) :
-    Profile {
+class RuleProfile(
+    override val id: String,
+    override val name: String,
+    rules: List<Rule>,
+    override val preselect: Boolean = true,
+    override val skipped: List<Rule> = emptyList(),
+) : Profile {
 
     val rules = rules.sortedByDescending { it.prefix.length + it.suffix.length }
 
@@ -128,7 +148,7 @@ class RuleProfile(override val id: String, override val name: String, rules: Lis
 
 /**
  * Collects the files under [root] matched by [profile], grouped by rule and sorted by suffix.
- * Symbolic links are never followed nor matched.
+ * Symbolic links are never followed nor matched; the subfolders skipped by [profile] are not entered.
  */
 fun scanFolder(root: Path, recursive: Boolean, profile: Profile, cancelled: () -> Boolean = { false }): List<RuleMatch> {
     val matches = HashMap<Rule, MutableList<FileEntry>>()
@@ -143,6 +163,9 @@ fun scanFolder(root: Path, recursive: Boolean, profile: Profile, cancelled: () -
         Files.walkFileTree(
             root,
             object : SimpleFileVisitor<Path>() {
+                override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult =
+                    if (dir != root && profile.skipsFolder(dir.name)) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+
                 override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
                     visit(file, attrs)
                     return if (cancelled()) FileVisitResult.TERMINATE else FileVisitResult.CONTINUE
