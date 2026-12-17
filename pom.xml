@@ -5,24 +5,21 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>org.mth</groupId>
-
     <developers>
         <developer>
             <name>Mattia Marelli</name>
             <email>sesquialtera87@gmail.com</email>
         </developer>
     </developers>
-
     <artifactId>JFileCleaner</artifactId>
-    <version>1.0-SNAPSHOT</version>
+    <!-- the application version: also shown in the side bar and in the executable's properties -->
+    <version>1.0.0</version>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <kotlin.version>2.5.0</kotlin.version>
-        <!-- version shown in the executable's properties: keep it equal to app.version in application.properties -->
-        <app.version>1.0.0</app.version>
+        <kotlin.version>2.0.0</kotlin.version>
     </properties>
 
     <dependencies>
@@ -35,19 +32,25 @@
         <dependency>
             <groupId>org.tinylog</groupId>
             <artifactId>tinylog-impl</artifactId>
-            <version>2.8.1</version>
+            <version>2.7.0</version>
         </dependency>
 
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>
-            <version>3.8</version>
+            <version>3.5</version>
         </dependency>
 
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf-extras</artifactId>
-            <version>3.8</version>
+            <version>3.4</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.formdev</groupId>
+                    <artifactId>flatlaf</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>
@@ -58,14 +61,38 @@
 
         <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
-            <artifactId>kotlin-test</artifactId>
+            <artifactId>kotlin-test-junit5</artifactId>
             <version>${kotlin.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.2</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
-        <sourceDirectory>src/main/java</sourceDirectory>
+        <resources>
+            <!-- application.properties takes app.version from the project version -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>org/mth/cleaner/application.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>org/mth/cleaner/application.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
+
         <plugins>
             <plugin>
                 <groupId>org.jetbrains.kotlin</groupId>
@@ -81,7 +108,6 @@
                         <configuration>
                             <sourceDirs>
                                 <source>src/main/java</source>
-                                <source>src</source>
                             </sourceDirs>
                         </configuration>
                     </execution>
@@ -91,6 +117,11 @@
                         <goals>
                             <goal>test-compile</goal>
                         </goals>
+                        <configuration>
+                            <sourceDirs>
+                                <source>src/test/kotlin</source>
+                            </sourceDirs>
+                        </configuration>
                     </execution>
                 </executions>
                 <configuration>
@@ -124,6 +155,18 @@
                         </goals>
                     </execution>
                 </executions>
+            </plugin>
+            <!--
+                The tests run with a home folder in target/, since the application creates its data folder there,
+                and in English, since profile names depend on the language
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+                <configuration>
+                    <argLine>-Duser.home=${project.build.directory}/test-home -Duser.language=en -Duser.country=US</argLine>
+                </configuration>
             </plugin>
             <!--
                 Kotlin style, configured in .editorconfig
@@ -189,7 +232,7 @@
                                             <manifestEntries>
                                                 <Multi-Release>true</Multi-Release>
                                                 <Implementation-Title>Residue</Implementation-Title>
-                                                <Implementation-Version>${app.version}</Implementation-Version>
+                                                <Implementation-Version>${project.version}</Implementation-Version>
                                             </manifestEntries>
                                         </transformer>
                                         <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
@@ -221,14 +264,14 @@
                                         <minVersion>17</minVersion>
                                     </jre>
                                     <versionInfo>
-                                        <fileVersion>${app.version}.0</fileVersion>
-                                        <txtFileVersion>${app.version}</txtFileVersion>
+                                        <fileVersion>${project.version}.0</fileVersion>
+                                        <txtFileVersion>${project.version}</txtFileVersion>
                                         <fileDescription>Residue</fileDescription>
                                         <copyright>Mattia Marelli, MIT license</copyright>
                                         <companyName>Mattia Marelli</companyName>
                                         <trademarks>Residue</trademarks>
-                                        <productVersion>${app.version}.0</productVersion>
-                                        <txtProductVersion>${app.version}</txtProductVersion>
+                                        <productVersion>${project.version}.0</productVersion>
+                                        <txtProductVersion>${project.version}</txtProductVersion>
                                         <productName>Residue</productName>
                                         <internalName>residue</internalName>
                                         <originalFilename>residue.exe</originalFilename>

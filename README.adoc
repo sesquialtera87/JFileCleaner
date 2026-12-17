@@ -139,7 +139,7 @@ and icons from https://tabler.io/icons[Tabler Icons]. It is built with Maven:
   a https://launch4j.sourceforge.net/[launch4j] wrapper around it with the application icon;
 * `mvn verify` checks the code style with ktlint, and `mvn ktlint:format` fixes it.
 
-The version is set in two places, to be kept equal: `app.version` in `pom.xml` and in `application.properties`.
+The version is the `<version>` of `pom.xml`: Maven copies it into `application.properties` and the executable.
 
 == License
 
