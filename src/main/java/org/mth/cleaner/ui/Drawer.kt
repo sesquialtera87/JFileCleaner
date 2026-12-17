@@ -1,5 +1,8 @@
 package org.mth.cleaner.ui
 
+import net.miginfocom.swing.MigLayout
+import org.mth.cleaner.ApplicationContext.i18nString
+import org.mth.execute
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.util.Properties
@@ -12,9 +15,6 @@ import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 import javax.swing.UIManager
 import javax.swing.border.EmptyBorder
-import net.miginfocom.swing.MigLayout
-import org.mth.cleaner.ApplicationContext.i18nString
-import org.mth.execute
 
 class Drawer(val scenePanel: JPanel) : JPanel() {
 
@@ -32,7 +32,8 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
 
     private val scenes = ArrayList<SceneInfo>(3)
 
-    private val buttonPanel = JPanel(MigLayout("insets 0 0 0 0", "[fill, grow]")).apply { // NON-NLS
+    private val buttonPanel = JPanel(MigLayout("insets 0 0 0 0", "[fill, grow]")).apply {
+        // NON-NLS
         isOpaque = false
     }
 
@@ -53,13 +54,15 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         scene.background = UIManager.getColor("sceneBackground")
         scenes.add(SceneInfo(title, icon, scene))
 
-        if (scenes.size == 1)
+        if (scenes.size == 1) {
             buttonPanel.add(createSceneButton(SceneInfo(title, icon, scene)), "wrap, growx, gapy 25") // NON-NLS
-        else
+        } else {
             buttonPanel.add(createSceneButton(SceneInfo(title, icon, scene)), "wrap, growx") // NON-NLS
+        }
 
-        if (scenes.size == 1)
+        if (scenes.size == 1) {
             applyScene(scenes[0])
+        }
     }
 
     private fun applyScene(info: SceneInfo) = execute {
@@ -80,22 +83,21 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         info.scene.onShow()
     }
 
-    private fun createSceneButton(info: SceneInfo) =
-        JButton(info.title).apply {
-            border = EmptyBorder(0, 0, 0, 15)
-            foreground = UIManager.getColor("primaryForeground")
-            background = UIManager.getColor("Drawer.background")
-            font = UIManager.getFont("large.font")
-            minimumSize = Dimension(100, 50)
-            iconTextGap = 9
-            icon = info.icon
-            putClientProperty("info", info)
-            addActionListener {
-                if (info.scene !in scenePanel.components) {
-                    applyScene(info)
-                }
+    private fun createSceneButton(info: SceneInfo) = JButton(info.title).apply {
+        border = EmptyBorder(0, 0, 0, 15)
+        foreground = UIManager.getColor("primaryForeground")
+        background = UIManager.getColor("Drawer.background")
+        font = UIManager.getFont("large.font")
+        minimumSize = Dimension(100, 50)
+        iconTextGap = 9
+        icon = info.icon
+        putClientProperty("info", info)
+        addActionListener {
+            if (info.scene !in scenePanel.components) {
+                applyScene(info)
             }
         }
+    }
 
     init {
         layout = BorderLayout()
@@ -126,10 +128,13 @@ class Drawer(val scenePanel: JPanel) : JPanel() {
         buttonPanel.add(appNameLabel, "wrap") // NON-NLS
 
         add(buttonPanel, BorderLayout.CENTER)
-        add(JPanel(BorderLayout()).apply {
-            isOpaque = false
-            add(footer, BorderLayout.NORTH)
-            add(versionLabel, BorderLayout.CENTER)
-        }, BorderLayout.SOUTH)
+        add(
+            JPanel(BorderLayout()).apply {
+                isOpaque = false
+                add(footer, BorderLayout.NORTH)
+                add(versionLabel, BorderLayout.CENTER)
+            },
+            BorderLayout.SOUTH,
+        )
     }
 }

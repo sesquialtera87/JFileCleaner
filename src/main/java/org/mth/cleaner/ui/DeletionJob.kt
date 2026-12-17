@@ -105,24 +105,22 @@ class DeletionJob(
         onFinished(result)
     }
 
-    private fun remove(file: File, instant: Instant): DeletionRecord? {
-        return try {
-            val record = DeletionRecord(file.absolutePath, file.extension, Files.size(file.toPath()), toTrash, instant.toEpochMilli())
-            val succeeded = if (toTrash) Desktop.getDesktop().moveToTrash(file) else file.delete()
+    private fun remove(file: File, instant: Instant): DeletionRecord? = try {
+        val record = DeletionRecord(file.absolutePath, file.extension, Files.size(file.toPath()), toTrash, instant.toEpochMilli())
+        val succeeded = if (toTrash) Desktop.getDesktop().moveToTrash(file) else file.delete()
 
-            if (succeeded) {
-                Logger.debug { "Removed: $file" } // NON-NLS
-                record
-            } else {
-                Logger.warn { "Cannot remove: $file" } // NON-NLS
-                null
-            }
-        } catch (e: IOException) {
-            Logger.error(e, "Cannot remove: $file") // NON-NLS
-            null
-        } catch (e: SecurityException) {
-            Logger.error(e, "Cannot remove: $file") // NON-NLS
+        if (succeeded) {
+            Logger.debug { "Removed: $file" } // NON-NLS
+            record
+        } else {
+            Logger.warn { "Cannot remove: $file" } // NON-NLS
             null
         }
+    } catch (e: IOException) {
+        Logger.error(e, "Cannot remove: $file") // NON-NLS
+        null
+    } catch (e: SecurityException) {
+        Logger.error(e, "Cannot remove: $file") // NON-NLS
+        null
     }
 }

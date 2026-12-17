@@ -25,6 +25,7 @@
 
 package org.mth.cleaner
 
+import org.tinylog.Logger
 import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -34,7 +35,6 @@ import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.extension
 import kotlin.io.path.name
-import org.tinylog.Logger
 
 /**
  * Selects the files whose name ends with [suffix] (case-insensitive), or, if [exact], the files named [suffix].
@@ -87,12 +87,8 @@ object AllExtensions : Profile {
 /**
  * A fixed set of rules; an exact name wins over a suffix, and when more suffixes match, the longest wins
  */
-class RuleProfile(
-    override val id: String,
-    override val name: String,
-    rules: List<Rule>,
-    override val preselect: Boolean = true,
-) : Profile {
+class RuleProfile(override val id: String, override val name: String, rules: List<Rule>, override val preselect: Boolean = true) :
+    Profile {
 
     val rules = rules.sortedByDescending { it.suffix.length }
 
@@ -107,8 +103,9 @@ class RuleProfile(
 
         if (rule.source != null) {
             val stem = name.substring(0, name.length - rule.suffix.length)
-            if (!Files.isRegularFile(file.resolveSibling("$stem.${rule.source}")))
+            if (!Files.isRegularFile(file.resolveSibling("$stem.${rule.source}"))) {
                 return null
+            }
         }
         return rule
     }
@@ -128,14 +125,17 @@ fun scanFolder(root: Path, recursive: Boolean, profile: Profile, cancelled: () -
     }
 
     if (recursive) {
-        Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
-            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                visit(file, attrs)
-                return if (cancelled()) FileVisitResult.TERMINATE else FileVisitResult.CONTINUE
-            }
+        Files.walkFileTree(
+            root,
+            object : SimpleFileVisitor<Path>() {
+                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                    visit(file, attrs)
+                    return if (cancelled()) FileVisitResult.TERMINATE else FileVisitResult.CONTINUE
+                }
 
-            override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
-        })
+                override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
+            },
+        )
     } else {
         Files.newDirectoryStream(root).use { stream ->
             for (file in stream) {

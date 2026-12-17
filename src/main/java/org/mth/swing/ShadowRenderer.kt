@@ -58,8 +58,9 @@ class ShadowRenderer @JvmOverloads constructor(size: Int = 5, opacity: Float = 0
         var historyIdx: Int
         var aSum: Int
         val dst = BufferedImage(
-            dstWidth, dstHeight,
-            BufferedImage.TYPE_INT_ARGB
+            dstWidth,
+            dstHeight,
+            BufferedImage.TYPE_INT_ARGB,
         )
         val dstBuffer = IntArray(dstWidth * dstHeight)
         val srcBuffer = IntArray(srcWidth * srcHeight)

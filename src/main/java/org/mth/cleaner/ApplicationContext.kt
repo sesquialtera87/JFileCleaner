@@ -65,10 +65,11 @@ object ApplicationContext {
         val now = System.currentTimeMillis()
         val item = pathChronology.firstOrNull { it.path == path }
 
-        if (item == null)
+        if (item == null) {
             pathChronology += PathChronologyItem(path, now)
-        else
+        } else {
             item.timestamp = now
+        }
 
         pathChronology.sortByDescending { it.timestamp }
     }
@@ -136,8 +137,9 @@ object ApplicationContext {
 
         val icons = Icons.windowImages()
         window.iconImages = icons
-        if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE))
+        if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
             Taskbar.getTaskbar().iconImage = icons.last() // macOS dock
+        }
 
         frame = window
         window.isVisible = true

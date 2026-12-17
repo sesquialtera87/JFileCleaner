@@ -25,6 +25,9 @@
 
 package org.mth.cleaner.ui
 
+import org.mth.cleaner.ApplicationContext
+import org.mth.execute
+import org.tinylog.Logger
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.GridLayout
@@ -58,11 +61,10 @@ import javax.swing.event.DocumentListener
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import kotlin.math.min
-import org.mth.cleaner.ApplicationContext
-import org.mth.execute
-import org.tinylog.Logger
 
-class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner), FocusListener {
+class ChronologyPopup(owner: JFrame, val textField: JTextField) :
+    JWindow(owner),
+    FocusListener {
 
     var onItemClick: Consumer<Path> = Consumer { Logger.warn { "No action assigned!" } } // NON-NLS
 
@@ -110,11 +112,12 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
 
         textField.run {
             // if the caret is next to a separator char, then we need to search for another separator antecedent to this
-            if (caretPosition > 0)
+            if (caretPosition > 0) {
                 if (document.getText(caretPosition - 1, 1)[0] == File.separatorChar) {
                     // remove the first separator sign
                     document.remove(caretPosition - 1, 1)
                 }
+            }
 
             val separatorIndex = getSeparatorIndex()
             document.remove(separatorIndex + 1, document.length - separatorIndex - 1)
@@ -123,19 +126,21 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
 
     private val documentListener = object : DocumentListener {
         override fun insertUpdate(e: DocumentEvent) {
-            Logger.debug { "insert" } //NON-NLS
+            Logger.debug { "insert" } // NON-NLS
 
-            if (textField.hasFocus())
+            if (textField.hasFocus()) {
                 completeAtCaret()
+            }
         }
 
         override fun removeUpdate(e: DocumentEvent) {
-            if (textField.hasFocus())
+            if (textField.hasFocus()) {
                 completeAtCaret()
+            }
         }
 
         override fun changedUpdate(e: DocumentEvent) {
-            Logger.debug { "change" } //NON-NLS
+            Logger.debug { "change" } // NON-NLS
         }
     }
 
@@ -196,10 +201,11 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
         if (size <= popupCells.size) return
 
         val cells = Array<Label>(size) {
-            if (it < popupCells.size)
+            if (it < popupCells.size) {
                 popupCells[it]
-            else
+            } else {
                 Label()
+            }
         }
 
         popupCells = cells
@@ -218,15 +224,17 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
         textField.run {
             val separatorIndex = getSeparatorIndex()
 
-            if (separatorIndex < 0)
+            if (separatorIndex < 0) {
                 return
+            }
 
             var parent = text.substring(0, separatorIndex)
             val input = text.substring(separatorIndex + 1, text.length).lowercase().trim()
 
             // no new search needed
-            if (input.isNotEmpty() && input == enteredText)
+            if (input.isNotEmpty() && input == enteredText) {
                 return
+            }
 
             enteredText = input
 
@@ -257,12 +265,13 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
     private fun getCompletions(partialInput: String, parentPath: File): List<String> {
         completions.clear()
 
-        val files = if (partialInput.isEmpty())
+        val files = if (partialInput.isEmpty()) {
             parentPath.listFiles { file -> file.isDirectory }
-        else
+        } else {
             parentPath.listFiles { file ->
                 file.isDirectory && file.name.lowercase().startsWith(partialInput)
             }
+        }
 
         if (files != null) {
             completions.addAll(files.map { it.name })
@@ -278,11 +287,14 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
             return
         }
 
-        val chronology = if (chronologyOnly) ApplicationContext.getChronology(Int.MAX_VALUE)
-            .filter { it.path != currentPath }
-        else ApplicationContext.getChronology(Int.MAX_VALUE)
-            .filter { it.path != currentPath }
-            .take(3)
+        val chronology = if (chronologyOnly) {
+            ApplicationContext.getChronology(Int.MAX_VALUE)
+                .filter { it.path != currentPath }
+        } else {
+            ApplicationContext.getChronology(Int.MAX_VALUE)
+                .filter { it.path != currentPath }
+                .take(3)
+        }
 
         if (chronology.isEmpty() && completions.isEmpty()) {
             Logger.debug { "Empty chronology and no completions. No need to show the popup." } // NON-NLS
@@ -316,7 +328,10 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
         }
     }
 
-    inner class Label(var content: String = "", var recent: Boolean = true) : JLabel(), MouseMotionListener, MouseListener {
+    inner class Label(var content: String = "", var recent: Boolean = true) :
+        JLabel(),
+        MouseMotionListener,
+        MouseListener {
         override fun mouseDragged(e: MouseEvent) {
         }
 
@@ -324,16 +339,17 @@ class ChronologyPopup(owner: JFrame, val textField: JTextField) : JWindow(owner)
         }
 
         override fun mouseClicked(e: MouseEvent) {
-            if (SwingUtilities.isLeftMouseButton(e))
+            if (SwingUtilities.isLeftMouseButton(e)) {
                 if (e.clickCount == 1) {
                     acceptItem()
                 }
+            }
         }
 
         fun acceptItem() {
-            if (recent)
+            if (recent) {
                 onItemClick.accept(Path(content))
-            else {
+            } else {
                 textField.document.removeDocumentListener(documentListener)
                 textField.text = textField.text.removeRange(completionOffset, textField.text.length) + content + File.separator
                 textField.document.addDocumentListener(documentListener)

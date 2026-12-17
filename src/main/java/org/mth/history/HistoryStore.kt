@@ -56,7 +56,10 @@ object HistoryStore {
         if (records.isEmpty()) return
 
         Files.newBufferedWriter(file, UTF_8, CREATE, APPEND).use { writer ->
-            records.forEach { writer.write(encode(it)); writer.write("\n") }
+            records.forEach {
+                writer.write(encode(it))
+                writer.write("\n")
+            }
         }
     }
 

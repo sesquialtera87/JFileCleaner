@@ -26,6 +26,13 @@
 package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
+import net.miginfocom.swing.MigLayout
+import org.mth.cleaner.ApplicationContext.frame
+import org.mth.cleaner.ApplicationContext.i18nString
+import org.mth.getFormattedSize
+import org.mth.history.DeletionRecord
+import org.mth.history.HistoryStore
+import org.tinylog.Logger
 import java.awt.CardLayout
 import java.awt.Color
 import java.awt.Component
@@ -58,13 +65,6 @@ import javax.swing.table.DefaultTableCellRenderer
 import javax.swing.table.TableRowSorter
 import kotlin.io.path.Path
 import kotlin.io.path.name
-import net.miginfocom.swing.MigLayout
-import org.mth.cleaner.ApplicationContext.frame
-import org.mth.cleaner.ApplicationContext.i18nString
-import org.mth.getFormattedSize
-import org.mth.history.DeletionRecord
-import org.mth.history.HistoryStore
-import org.tinylog.Logger
 
 /**
  * The history of the cleanings: one row for each cleaning, its files in the panel on the right.
@@ -168,9 +168,12 @@ class HistoryPanel : Drawer.Scene() {
 
     private val fileModel = FileTableModel()
 
-    private val sessionsTile = Tile(Icons.get("history", 26, Color.WHITE), "0", i18nString("history.tile.sessions"), UIManager.getColor("primaryColor"))
-    private val filesTile = Tile(Icons.get("files", 26, Color.WHITE), "0", i18nString("history.tile.files"), UIManager.getColor("tile.purple"))
-    private val sizeTile = Tile(Icons.get("database", 26, Color.WHITE), "0 bytes", i18nString("history.tile.fileSize"), UIManager.getColor("tile.orange"))
+    private val sessionsTile =
+        Tile(Icons.get("history", 26, Color.WHITE), "0", i18nString("history.tile.sessions"), UIManager.getColor("primaryColor"))
+    private val filesTile =
+        Tile(Icons.get("files", 26, Color.WHITE), "0", i18nString("history.tile.files"), UIManager.getColor("tile.purple"))
+    private val sizeTile =
+        Tile(Icons.get("database", 26, Color.WHITE), "0 bytes", i18nString("history.tile.fileSize"), UIManager.getColor("tile.orange"))
 
     /** null means all the history */
     private val periodBox = JComboBox<YearMonth?>().apply {
@@ -178,11 +181,17 @@ class HistoryPanel : Drawer.Scene() {
             val format: DateTimeFormatter = DateTimeFormatter.ofPattern("LLLL yyyy") // NON-NLS
 
             override fun getListCellRendererComponent(
-                list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
+                list: JList<*>?,
+                value: Any?,
+                index: Int,
+                isSelected: Boolean,
+                cellHasFocus: Boolean,
             ): Component = super.getListCellRendererComponent(
                 list,
                 (value as? YearMonth)?.let { format.format(it).replaceFirstChar(Char::titlecase) } ?: i18nString("history.period.all"),
-                index, isSelected, cellHasFocus
+                index,
+                isSelected,
+                cellHasFocus,
             )
         }
         font = uiFont("semibold.font")
@@ -218,7 +227,12 @@ class HistoryPanel : Drawer.Scene() {
             preferredWidth = 120
             cellRenderer = object : DefaultTableCellRenderer() {
                 override fun getTableCellRendererComponent(
-                    table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+                    table: JTable,
+                    value: Any?,
+                    isSelected: Boolean,
+                    hasFocus: Boolean,
+                    row: Int,
+                    column: Int,
                 ): Component {
                     super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
                     val session = sessionModel.data[table.convertRowIndexToModel(row)]
@@ -230,8 +244,14 @@ class HistoryPanel : Drawer.Scene() {
             }
         }
         columnModel.getColumn(2).preferredWidth = 130
-        columnModel.getColumn(3).apply { cellRenderer = NumberRenderer(false); preferredWidth = 60 }
-        columnModel.getColumn(4).apply { cellRenderer = NumberRenderer(true); preferredWidth = 110 }
+        columnModel.getColumn(3).apply {
+            cellRenderer = NumberRenderer(false)
+            preferredWidth = 60
+        }
+        columnModel.getColumn(4).apply {
+            cellRenderer = NumberRenderer(true)
+            preferredWidth = 110
+        }
         columnModel.getColumn(5).apply {
             cellRenderer = ModeRenderer()
             maxWidth = 60
@@ -248,7 +268,12 @@ class HistoryPanel : Drawer.Scene() {
         }
 
         override fun getTableCellRendererComponent(
-            table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+            table: JTable,
+            value: Any?,
+            isSelected: Boolean,
+            hasFocus: Boolean,
+            row: Int,
+            column: Int,
         ): Component {
             super.getTableCellRendererComponent(table, null, isSelected, false, row, column)
             val trashed = value as Boolean
@@ -263,14 +288,23 @@ class HistoryPanel : Drawer.Scene() {
         styleTable(this, setOf(1))
         columnModel.getColumn(0).cellRenderer = object : DefaultTableCellRenderer() {
             override fun getTableCellRendererComponent(
-                table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+                table: JTable,
+                value: Any?,
+                isSelected: Boolean,
+                hasFocus: Boolean,
+                row: Int,
+                column: Int,
             ): Component {
                 super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
                 toolTipText = fileModel.fullPath(table.convertRowIndexToModel(row))
                 return this
             }
         }
-        columnModel.getColumn(1).apply { cellRenderer = NumberRenderer(true); preferredWidth = 100; maxWidth = 110 }
+        columnModel.getColumn(1).apply {
+            cellRenderer = NumberRenderer(true)
+            preferredWidth = 100
+            maxWidth = 110
+        }
     }
 
     private val detailTitle = JLabel().apply {
@@ -284,7 +318,8 @@ class HistoryPanel : Drawer.Scene() {
 
     private val forgetButton = iconButton("eraser", i18nString("history.forget")) { forgetSelected() }
 
-    private val detailPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill][]", "[][]6[grow, fill]")).apply { // NON-NLS
+    private val detailPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill][]", "[][]6[grow, fill]")).apply {
+        // NON-NLS
         isOpaque = false
         border = MatteBorder(0, 1, 0, 0, UIManager.getColor("Card.borderColor"))
         add(detailTitle)
@@ -304,7 +339,8 @@ class HistoryPanel : Drawer.Scene() {
 
     private val body = JPanel(CardLayout()).apply {
         isOpaque = false
-        JPanel(MigLayout("insets 0, fill", "[grow, fill]10[320!, fill]", "[grow, fill]")).apply { // NON-NLS
+        JPanel(MigLayout("insets 0, fill", "[grow, fill]10[320!, fill]", "[grow, fill]")).apply {
+            // NON-NLS
             isOpaque = false
             add(cardScrollPane(sessionTable))
             add(detailPanel)
@@ -322,13 +358,17 @@ class HistoryPanel : Drawer.Scene() {
             add(sizeTile)
         }.let { add(it, "wrap") } // NON-NLS
 
-        Card(MigLayout("insets 12 4 4 4, fill", "[grow, fill]", "[][grow, fill]")).apply { // NON-NLS
-            JPanel(MigLayout("insets 0 12 0 12, fill", "[]10[][grow][]", "[center]")).apply { // NON-NLS
+        Card(MigLayout("insets 12 4 4 4, fill", "[grow, fill]", "[][grow, fill]")).apply {
+            // NON-NLS
+            JPanel(MigLayout("insets 0 12 0 12, fill", "[]10[][grow][]", "[center]")).apply {
+                // NON-NLS
                 isOpaque = false
-                add(JLabel(i18nString("history.periodLabel")).apply {
-                    font = uiFont("h3.font")
-                    foreground = uiColor("grayForeground")
-                })
+                add(
+                    JLabel(i18nString("history.periodLabel")).apply {
+                        font = uiFont("h3.font")
+                        foreground = uiColor("grayForeground")
+                    },
+                )
                 add(periodBox)
                 add(JLabel(), "growx") // NON-NLS
                 add(clearButton)
@@ -418,13 +458,19 @@ class HistoryPanel : Drawer.Scene() {
         if (shown.isEmpty()) return
 
         val period = periodBox.selectedItem as? YearMonth
-        val message = if (period == null) i18nString("history.confirmClear.all")
-        else i18nString("history.confirmClear.period").format(periodBox.renderer.let {
-            (it.getListCellRendererComponent(JList(), period, -1, false, false) as JLabel).text
-        })
+        val message = if (period == null) {
+            i18nString("history.confirmClear.all")
+        } else {
+            i18nString("history.confirmClear.period").format(
+                periodBox.renderer.let {
+                    (it.getListCellRendererComponent(JList(), period, -1, false, false) as JLabel).text
+                },
+            )
+        }
 
-        if (JOptionPane.showConfirmDialog(frame, message, i18nString("app.name"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION)
+        if (JOptionPane.showConfirmDialog(frame, message, i18nString("app.name"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
             return
+        }
 
         forget(shown.map { it.timestamp }.toSet())
     }

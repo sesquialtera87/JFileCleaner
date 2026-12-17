@@ -48,9 +48,7 @@ class FieldTransferHandler(
     /**
      * accept only file transfers
      */
-    override fun canImport(support: TransferSupport): Boolean =
-        support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
-
+    override fun canImport(support: TransferSupport): Boolean = support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
 
     override fun importData(support: TransferSupport): Boolean {
         try {
@@ -58,17 +56,18 @@ class FieldTransferHandler(
                 val data = support.transferable.getTransferData(DataFlavor.javaFileListFlavor) as Collection<*>
                 val directory = data.map { it as File }.firstOrNull { it.isDirectory }
 
-                if (directory == null)
+                if (directory == null) {
                     return false
-                else
+                } else {
                     dropFunction.invoke(directory)
+                }
             } else if (support.isDataFlavorSupported(DataFlavor.stringFlavor)) {
                 val data = support.transferable.getTransferData(DataFlavor.stringFlavor) as String
                 val file = File(data)
 
-                if (file.exists() && file.isDirectory)
+                if (file.exists() && file.isDirectory) {
                     dropFunction.invoke(file)
-                else {
+                } else {
                     UIManager.getLookAndFeel().provideErrorFeedback(support.component)
                     return false
                 }

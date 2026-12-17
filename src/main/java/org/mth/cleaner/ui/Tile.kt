@@ -44,13 +44,8 @@ import javax.swing.border.EmptyBorder
 /**
  * A dashboard tile: a coloured icon badge, a big value and a short caption.
  */
-class Tile(
-    private val icon: Icon,
-    mainText: String,
-    description: String,
-    private val iconColor: Color = Color.orange,
-    width: Int = 200,
-) : Card(BorderLayout()) {
+class Tile(private val icon: Icon, mainText: String, description: String, private val iconColor: Color = Color.orange, width: Int = 200) :
+    Card(BorderLayout()) {
 
     private val mainLabel = JLabel(mainText).apply {
         font = FlatUIUtils.nonUIResource(UIManager.getFont("h2.font"))

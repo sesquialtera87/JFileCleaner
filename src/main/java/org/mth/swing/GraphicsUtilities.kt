@@ -29,22 +29,18 @@ import java.awt.image.BufferedImage
 import java.awt.image.Raster
 
 object GraphicsUtilities {
-    fun getPixels(
-        img: BufferedImage,
-        x: Int,
-        y: Int,
-        w: Int,
-        h: Int,
-        pixels: IntArray?,
-    ): IntArray? {
+    fun getPixels(img: BufferedImage, x: Int, y: Int, w: Int, h: Int, pixels: IntArray?): IntArray? {
         var pixels = pixels
 
-        if (w == 0 || h == 0)
+        if (w == 0 || h == 0) {
             return IntArray(0)
+        }
 
         if (pixels == null) {
             pixels = IntArray(w * h)
-        } else require(pixels.size >= w * h) { "pixels array must have a length >= w*h" } // NON-NLS
+        } else {
+            require(pixels.size >= w * h) { "pixels array must have a length >= w*h" } // NON-NLS
+        }
 
         val imageType = img.type
 
@@ -57,16 +53,12 @@ object GraphicsUtilities {
         return img.getRGB(x, y, w, h, pixels, 0, w)
     }
 
-    fun setPixels(
-        img: BufferedImage,
-        x: Int,
-        y: Int,
-        w: Int,
-        h: Int,
-        pixels: IntArray?,
-    ) {
-        if (pixels == null || w == 0 || h == 0) return
-        else require(pixels.size >= w * h) { "pixels array must have a length >= w*h" } // NON-NLS
+    fun setPixels(img: BufferedImage, x: Int, y: Int, w: Int, h: Int, pixels: IntArray?) {
+        if (pixels == null || w == 0 || h == 0) {
+            return
+        } else {
+            require(pixels.size >= w * h) { "pixels array must have a length >= w*h" } // NON-NLS
+        }
 
         val imageType = img.type
 

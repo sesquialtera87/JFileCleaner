@@ -27,6 +27,7 @@ package org.mth.cleaner.ui
 
 import com.formdev.flatlaf.FlatClientProperties
 import com.formdev.flatlaf.ui.FlatUIUtils
+import org.mth.getFormattedSize
 import java.awt.Color
 import java.awt.Component
 import java.awt.Font
@@ -42,7 +43,6 @@ import javax.swing.border.EmptyBorder
 import javax.swing.border.MatteBorder
 import javax.swing.table.DefaultTableCellRenderer
 import javax.swing.table.TableCellRenderer
-import org.mth.getFormattedSize
 
 /*
  * Small building blocks shared by the scenes of the application.
@@ -61,8 +61,15 @@ fun uiColor(key: String): Color = FlatUIUtils.nonUIResource(UIManager.getColor(k
 /**
  * A text that depends on a count: the `<key>.one` variant when [count] is 1, if the bundle has it
  */
-fun i18nCount(key: String, count: Int): String =
-    org.mth.cleaner.ApplicationContext.i18nString(if (count == 1 && org.mth.cleaner.ApplicationContext.getBundle().containsKey("$key.one")) "$key.one" else key)
+fun i18nCount(key: String, count: Int): String = org.mth.cleaner.ApplicationContext.i18nString(
+    if (count == 1 &&
+        org.mth.cleaner.ApplicationContext.getBundle().containsKey("$key.one")
+    ) {
+        "$key.one"
+    } else {
+        key
+    },
+)
 
 /**
  * A flat toolbar button showing only an icon
@@ -87,14 +94,14 @@ fun styleHeader(table: JTable, numeric: Set<Int>) {
                 horizontalTextPosition = SwingConstants.LEADING
                 border = BorderFactory.createCompoundBorder(
                     MatteBorder(0, 0, 1, 0, UIManager.getColor("Card.borderColor")),
-                    EmptyBorder(0, if (isNumeric) 0 else 4, 0, if (isNumeric) 12 else 0)
+                    EmptyBorder(0, if (isNumeric) 0 else 4, 0, if (isNumeric) 12 else 0),
                 )
             }
         }
     }
     table.tableHeader.putClientProperty(
         FlatClientProperties.STYLE,
-        "separatorColor: \$Card.background; bottomSeparatorColor: \$Card.background; background: \$Card.background"
+        "separatorColor: \$Card.background; bottomSeparatorColor: \$Card.background; background: \$Card.background",
     )
 }
 
@@ -125,7 +132,12 @@ class NumberRenderer(private val isSize: Boolean) : DefaultTableCellRenderer() {
     }
 
     override fun getTableCellRendererComponent(
-        table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+        table: JTable,
+        value: Any?,
+        isSelected: Boolean,
+        hasFocus: Boolean,
+        row: Int,
+        column: Int,
     ): Component {
         super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
         border = EmptyBorder(0, 0, 0, 12)

@@ -32,6 +32,23 @@ import com.formdev.flatlaf.extras.components.FlatTextField
 import com.formdev.flatlaf.extras.components.FlatTriStateCheckBox
 import com.formdev.flatlaf.ui.FlatUIUtils
 import com.formdev.flatlaf.util.FontUtils
+import net.miginfocom.swing.MigLayout
+import org.mth.cleaner.ApplicationContext
+import org.mth.cleaner.ApplicationContext.addToChronology
+import org.mth.cleaner.ApplicationContext.i18nString
+import org.mth.cleaner.FileEntry
+import org.mth.cleaner.Profile
+import org.mth.cleaner.ProfileStore
+import org.mth.cleaner.Rule
+import org.mth.cleaner.RuleMatch
+import org.mth.cleaner.ThemeChoice
+import org.mth.cleaner.Themes
+import org.mth.cleaner.scanFolder
+import org.mth.cleaner.ui.FlatLightUI.Companion.installFont
+import org.mth.getFormattedSize
+import org.mth.swing.ToggleButton
+import org.mth.swing.ToggleListener
+import org.tinylog.Logger
 import java.awt.BorderLayout
 import java.awt.CardLayout
 import java.awt.Color
@@ -84,24 +101,6 @@ import javax.swing.table.TableCellRenderer
 import javax.swing.table.TableRowSorter
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.extension
-import net.miginfocom.swing.MigLayout
-import org.mth.cleaner.ApplicationContext
-import org.mth.cleaner.ApplicationContext.addToChronology
-import org.mth.cleaner.ApplicationContext.i18nString
-import org.mth.cleaner.FileEntry
-import org.mth.cleaner.Profile
-import org.mth.cleaner.ProfileStore
-import org.mth.cleaner.Rule
-import org.mth.cleaner.RuleMatch
-import org.mth.cleaner.ThemeChoice
-import org.mth.cleaner.Themes
-import org.mth.cleaner.scanFolder
-import org.mth.cleaner.ui.FlatLightUI.Companion.installFont
-import org.mth.getFormattedSize
-import org.mth.swing.ToggleButton
-import org.mth.swing.ToggleListener
-import org.tinylog.Logger
-
 
 @Suppress("JavaIoSerializableObjectMustHaveReadResolve")
 class FlatLightUI : JFrame() {
@@ -125,8 +124,7 @@ class FlatLightUI : JFrame() {
 
         fun row(index: Int): RuleRow = rows[index]
 
-        fun included(row: RuleRow): List<FileEntry> =
-            if (excluded.isEmpty()) row.files else row.files.filter { it.path !in excluded }
+        fun included(row: RuleRow): List<FileEntry> = if (excluded.isEmpty()) row.files else row.files.filter { it.path !in excluded }
 
         fun isExcluded(path: Path) = path in excluded
 
@@ -244,7 +242,12 @@ class FlatLightUI : JFrame() {
         }
 
         override fun getTableCellRendererComponent(
-            table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+            table: JTable,
+            value: Any?,
+            isSelected: Boolean,
+            hasFocus: Boolean,
+            row: Int,
+            column: Int,
         ): Component = checkBox
 
         fun syncWithSelection(table: JTable) {
@@ -263,7 +266,12 @@ class FlatLightUI : JFrame() {
      */
     private inner class ExtensionRenderer : DefaultTableCellRenderer() {
         override fun getTableCellRendererComponent(
-            table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+            table: JTable,
+            value: Any?,
+            isSelected: Boolean,
+            hasFocus: Boolean,
+            row: Int,
+            column: Int,
         ): Component {
             val rule = value as Rule
             super.getTableCellRendererComponent(table, rule.label, isSelected, false, row, column)
@@ -277,11 +285,12 @@ class FlatLightUI : JFrame() {
         }
     }
 
-
     /**
      * A bar showing how much of the total size belongs to the extension
      */
-    private inner class ShareRenderer : JComponent(), TableCellRenderer {
+    private inner class ShareRenderer :
+        JComponent(),
+        TableCellRenderer {
         private var fraction = 0.0
         private var selected = false
 
@@ -290,7 +299,12 @@ class FlatLightUI : JFrame() {
         }
 
         override fun getTableCellRendererComponent(
-            table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+            table: JTable,
+            value: Any?,
+            isSelected: Boolean,
+            hasFocus: Boolean,
+            row: Int,
+            column: Int,
         ): Component {
             val total = ruleModel.totalSize
             fraction = if (total > 0) (value as Long).toDouble() / total else 0.0
@@ -353,10 +367,14 @@ class FlatLightUI : JFrame() {
             }
 
             result.forEach { match ->
-                if (match.rule.suffix !in iconCache)
+                if (match.rule.suffix !in iconCache) {
                     match.files.firstOrNull()?.let { entry ->
-                        FileSystemView.getFileSystemView().getSystemIcon(entry.path.toFile(), 18, 18)?.let { iconCache[match.rule.suffix] = it }
+                        FileSystemView.getFileSystemView().getSystemIcon(entry.path.toFile(), 18, 18)?.let {
+                            iconCache[match.rule.suffix] =
+                                it
+                        }
                     }
+                }
             }
 
             previewModel.root = directory.toPath()
@@ -437,30 +455,43 @@ class FlatLightUI : JFrame() {
             chronologyPopup.dispose()
 
             val path = File(text)
-            if (path.isDirectory && path != currentDirectory)
+            if (path.isDirectory && path != currentDirectory) {
                 updateDirectory(path)
-            else
+            } else {
                 UIManager.getLookAndFeel().provideErrorFeedback(this)
+            }
         }
         transferHandler = FieldTransferHandler { path ->
-            if (path.isDirectory && path != currentDirectory)
+            if (path.isDirectory && path != currentDirectory) {
                 updateDirectory(path)
-            else
+            } else {
                 UIManager.getLookAndFeel().provideErrorFeedback(this)
+            }
         }
     }
 
     private val filesTile = Tile(Icons.get("files", 26, Color.WHITE), "0", i18nString("tile.files"), UIManager.getColor("tile.purple"))
-    private val extensionsTile = Tile(Icons.get("category", 26, Color.WHITE), "0", i18nString("tile.extensions"), UIManager.getColor("tile.green"))
-    private val selectedTile = Tile(Icons.get("list-check", 26, Color.WHITE), "0", i18nString("tile.selected"), UIManager.getColor("primaryColor"))
-    private val sizeTile = Tile(Icons.get("database", 26, Color.WHITE), "0 bytes", i18nString("tile.toFree"), UIManager.getColor("tile.orange"))
+    private val extensionsTile =
+        Tile(Icons.get("category", 26, Color.WHITE), "0", i18nString("tile.extensions"), UIManager.getColor("tile.green"))
+    private val selectedTile =
+        Tile(Icons.get("list-check", 26, Color.WHITE), "0", i18nString("tile.selected"), UIManager.getColor("primaryColor"))
+    private val sizeTile =
+        Tile(Icons.get("database", 26, Color.WHITE), "0 bytes", i18nString("tile.toFree"), UIManager.getColor("tile.orange"))
 
     private val profileBox = JComboBox(ProfileStore.profiles.toTypedArray()).apply {
         renderer = object : DefaultListCellRenderer() {
             override fun getListCellRendererComponent(
-                list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
+                list: JList<*>?,
+                value: Any?,
+                index: Int,
+                isSelected: Boolean,
+                cellHasFocus: Boolean,
             ): Component = super.getListCellRendererComponent(
-                list, (value as? Profile)?.name, index, isSelected, cellHasFocus
+                list,
+                (value as? Profile)?.name,
+                index,
+                isSelected,
+                cellHasFocus,
             )
         }
         font = uiFont("semibold.font")
@@ -501,31 +532,56 @@ class FlatLightUI : JFrame() {
         intercellSpacing = Dimension(0, 1)
         rowHeight = 28
         styleHeader(this, setOf(2))
-        columnModel.getColumn(0).apply { maxWidth = 36; minWidth = 36 }
+        columnModel.getColumn(0).apply {
+            maxWidth = 36
+            minWidth = 36
+        }
         columnModel.getColumn(1).cellRenderer = object : DefaultTableCellRenderer() {
             override fun getTableCellRendererComponent(
-                table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int,
+                table: JTable,
+                value: Any?,
+                isSelected: Boolean,
+                hasFocus: Boolean,
+                row: Int,
+                column: Int,
             ): Component {
                 super.getTableCellRendererComponent(table, value, isSelected, false, row, column)
                 val modelRow = table.convertRowIndexToModel(row)
                 toolTipText = previewModel.path(modelRow).toString()
-                if (!isSelected)
-                    foreground = if (previewModel.getValueAt(modelRow, 0) as Boolean) uiColor("grayForeground") else uiColor("Label.disabledForeground")
+                if (!isSelected) {
+                    foreground =
+                        if (previewModel.getValueAt(
+                                modelRow,
+                                0,
+                            ) as Boolean
+                        ) {
+                            uiColor("grayForeground")
+                        } else {
+                            uiColor("Label.disabledForeground")
+                        }
+                }
                 return this
             }
         }
-        columnModel.getColumn(2).apply { cellRenderer = NumberRenderer(true); preferredWidth = 100; maxWidth = 110 }
+        columnModel.getColumn(2).apply {
+            cellRenderer = NumberRenderer(true)
+            preferredWidth = 100
+            maxWidth = 110
+        }
     }
 
-    private val previewPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill]", "[][]6[grow, fill]")).apply { // NON-NLS
+    private val previewPanel = JPanel(MigLayout("insets 0 14 0 4, fill", "[grow, fill]", "[][]6[grow, fill]")).apply {
+        // NON-NLS
         isOpaque = false
         border = MatteBorder(0, 1, 0, 0, UIManager.getColor("Card.borderColor"))
         add(previewTitle, "wrap") // NON-NLS
         add(previewSubtitle, "wrap") // NON-NLS
-        add(JScrollPane(previewTable).apply {
-            border = BorderFactory.createEmptyBorder()
-            viewport.background = UIManager.getColor("Card.background")
-        })
+        add(
+            JScrollPane(previewTable).apply {
+                border = BorderFactory.createEmptyBorder()
+                viewport.background = UIManager.getColor("Card.background")
+            },
+        )
     }
 
     private val table: JTable = JTable(ruleModel).apply {
@@ -547,9 +603,18 @@ class FlatLightUI : JFrame() {
             headerRenderer = headerCheckBox
         }
         columnModel.getColumn(1).cellRenderer = ExtensionRenderer()
-        columnModel.getColumn(2).apply { cellRenderer = NumberRenderer(false); preferredWidth = 70 }
-        columnModel.getColumn(3).apply { cellRenderer = NumberRenderer(true); preferredWidth = 90 }
-        columnModel.getColumn(4).apply { cellRenderer = ShareRenderer(); preferredWidth = 140 }
+        columnModel.getColumn(2).apply {
+            cellRenderer = NumberRenderer(false)
+            preferredWidth = 70
+        }
+        columnModel.getColumn(3).apply {
+            cellRenderer = NumberRenderer(true)
+            preferredWidth = 90
+        }
+        columnModel.getColumn(4).apply {
+            cellRenderer = ShareRenderer()
+            preferredWidth = 140
+        }
 
         styleHeader(this, setOf(2, 3))
         tableHeader.addMouseListener(object : MouseAdapter() {
@@ -582,24 +647,31 @@ class FlatLightUI : JFrame() {
 
     private val tableBody = JPanel(CardLayout()).apply {
         isOpaque = false
-        JPanel(MigLayout("insets 0, fill", "[grow, fill]10[320!, fill]", "[grow, fill]")).apply { // NON-NLS
+        JPanel(MigLayout("insets 0, fill", "[grow, fill]10[320!, fill]", "[grow, fill]")).apply {
+            // NON-NLS
             isOpaque = false
-            add(JScrollPane(table).apply {
-                border = BorderFactory.createEmptyBorder()
-                viewport.background = UIManager.getColor("Card.background")
-            })
+            add(
+                JScrollPane(table).apply {
+                    border = BorderFactory.createEmptyBorder()
+                    viewport.background = UIManager.getColor("Card.background")
+                },
+            )
             add(previewPanel)
         }.let { add(it, "table") } // NON-NLS
         add(messageLabel, "message") // NON-NLS
     }
 
-    private val tableCard = Card(MigLayout("insets 12 4 4 4, fill", "[grow, fill]", "[][grow, fill]")).apply { // NON-NLS
-        JPanel(MigLayout("insets 0 12 0 12, fill", "[]10[]4[]0[]4[][grow][]6[]", "[center]")).apply { // NON-NLS
+    private val tableCard = Card(MigLayout("insets 12 4 4 4, fill", "[grow, fill]", "[][grow, fill]")).apply {
+        // NON-NLS
+        JPanel(MigLayout("insets 0 12 0 12, fill", "[]10[]4[]0[]4[][grow][]6[]", "[center]")).apply {
+            // NON-NLS
             isOpaque = false
-            add(JLabel(i18nString("cleaner.profileLabel")).apply {
-                font = uiFont("h3.font")
-                foreground = uiColor("grayForeground")
-            })
+            add(
+                JLabel(i18nString("cleaner.profileLabel")).apply {
+                    font = uiFont("h3.font")
+                    foreground = uiColor("grayForeground")
+                },
+            )
             add(profileBox)
             add(openProfilesButton)
             add(reloadProfilesButton)
@@ -616,19 +688,25 @@ class FlatLightUI : JFrame() {
     }
 
     /** Hides the result of the last clean after a few seconds */
-    private val resultTimer = javax.swing.Timer(8000) { resultLabel.text = null; resultLabel.icon = null }.apply { isRepeats = false }
+    private val resultTimer = javax.swing.Timer(8000) {
+        resultLabel.text = null
+        resultLabel.icon = null
+    }.apply { isRepeats = false }
 
-    private val idlePanel = JPanel(MigLayout("insets 10 16 10 10, fill", "[][][grow, right][]", "[center]")).apply { // NON-NLS
+    private val idlePanel = JPanel(MigLayout("insets 10 16 10 10, fill", "[][][grow, right][]", "[center]")).apply {
+        // NON-NLS
         isOpaque = false
         add(trashToggleButton)
 
         JPanel().apply {
             isOpaque = false
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            add(JLabel(i18nString("trashOption.text")).apply {
-                font = uiFont("semibold.font")
-                foreground = uiColor("grayForeground")
-            })
+            add(
+                JLabel(i18nString("trashOption.text")).apply {
+                    font = uiFont("semibold.font")
+                    foreground = uiColor("grayForeground")
+                },
+            )
             add(trashHintLabel)
         }.let { add(it, "gapx 10") } // NON-NLS
 
@@ -660,7 +738,8 @@ class FlatLightUI : JFrame() {
 
     private var currentJob: DeletionJob? = null
 
-    private val runningPanel = JPanel(MigLayout("insets 10 20 10 10, fill", "[grow, fill]24[]", "[]6[]4[]")).apply { // NON-NLS
+    private val runningPanel = JPanel(MigLayout("insets 10 20 10 10, fill", "[grow, fill]24[]", "[]6[]4[]")).apply {
+        // NON-NLS
         isOpaque = false
         add(progressLabel)
         add(stopButton, "span 1 3, h 40!, wrap") // NON-NLS
@@ -676,7 +755,12 @@ class FlatLightUI : JFrame() {
 
     private val mainScene = object : Drawer.Scene() {
         init {
-            layout = MigLayout("insets 18 20 18 20, fill", "[grow, sg tile][grow, sg tile][grow, sg tile][grow, sg tile][]", "[]14[]14[grow, fill]14[]") // NON-NLS
+            layout =
+                MigLayout(
+                    "insets 18 20 18 20, fill",
+                    "[grow, sg tile][grow, sg tile][grow, sg tile][grow, sg tile][]",
+                    "[]14[]14[grow, fill]14[]",
+                ) // NON-NLS
 
             add(directoryField, "span 4, growx, h 36!") // NON-NLS
             add(browseButton, "h 36!, wrap") // NON-NLS
@@ -691,13 +775,11 @@ class FlatLightUI : JFrame() {
         }
 
         @Suppress("HardCodedStringLiteral")
-        override fun getPreferences(): Properties {
-            return Properties().apply {
-                setProperty("last-folder", currentDirectory.toPath().normalize().absolutePathString())
-                setProperty("use-trash", trashToggleButton.isSelected.toString())
-                setProperty("recursive", recursionToggleButton.isSelected.toString())
-                setProperty("profile", (profileBox.selectedItem as Profile).id)
-            }
+        override fun getPreferences(): Properties = Properties().apply {
+            setProperty("last-folder", currentDirectory.toPath().normalize().absolutePathString())
+            setProperty("use-trash", trashToggleButton.isSelected.toString())
+            setProperty("recursive", recursionToggleButton.isSelected.toString())
+            setProperty("profile", (profileBox.selectedItem as Profile).id)
         }
 
         @Suppress("HardCodedStringLiteral")
@@ -744,11 +826,13 @@ class FlatLightUI : JFrame() {
     }
 
     private val drawer = Drawer(scenePanel).apply {
-        setFooter(JPanel(FlowLayout(FlowLayout.CENTER, 2, 0)).apply {
-            isOpaque = false
-            border = EmptyBorder(0, 0, 14, 0)
-            themeButtons.forEach { add(it) }
-        })
+        setFooter(
+            JPanel(FlowLayout(FlowLayout.CENTER, 2, 0)).apply {
+                isOpaque = false
+                border = EmptyBorder(0, 0, 14, 0)
+                themeButtons.forEach { add(it) }
+            },
+        )
         addScene(i18nString("scene.clean.title"), Icons.get("trash", 22, "primaryForeground"), mainScene)
         addScene(i18nString("scene.history.title"), Icons.get("history", 22, "primaryForeground"), HistoryPanel())
     }
@@ -800,7 +884,7 @@ class FlatLightUI : JFrame() {
                 !trashSupported -> "trashOption.hint.unsupported"
                 toTrash -> "trashOption.hint.on"
                 else -> "trashOption.hint.off"
-            }
+            },
         )
 
         cleanButton.isEnabled = selectedFiles > 0
@@ -812,10 +896,14 @@ class FlatLightUI : JFrame() {
         cleanButton.icon = Icons.get(if (toTrash) "trash-filled" else "circle-x-filled", 17, Color.WHITE)
         cleanButton.putClientProperty(
             FlatClientProperties.STYLE,
-            if (toTrash) null else "background: \$dangerColor; focusedBackground: \$dangerColor; hoverBackground: darken(\$dangerColor, 6%); pressedBackground: darken(\$dangerColor, 12%)"
+            if (toTrash) {
+                null
+            } else {
+                "background: \$dangerColor; focusedBackground: \$dangerColor; " +
+                    "hoverBackground: darken(\$dangerColor, 6%); pressedBackground: darken(\$dangerColor, 12%)"
+            },
         )
     }
-
 
     /**
      * Reads the profile files again, keeping the selected profile when it still exists
@@ -839,12 +927,14 @@ class FlatLightUI : JFrame() {
     private fun updateProfileWarning() {
         val errors = ProfileStore.errors
         profileWarning.isVisible = errors.isNotEmpty()
-        profileWarning.toolTipText = if (errors.isEmpty()) null
-        else "<html><b>${i18nString("profiles.errors")}</b><br>" + errors.joinToString("<br>") { it.escapeHtml() } + "</html>" // NON-NLS
+        profileWarning.toolTipText = if (errors.isEmpty()) {
+            null
+        } else {
+            "<html><b>${i18nString("profiles.errors")}</b><br>" + errors.joinToString("<br>") { it.escapeHtml() } + "</html>" // NON-NLS
+        }
     }
 
     private fun String.escapeHtml() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") // NON-NLS
-
 
     /**
      * Shows in the preview the files of the rule selected in the main table
@@ -902,11 +992,12 @@ class FlatLightUI : JFrame() {
             i18nCount(if (toTrash) "confirm.trash" else "confirm.delete", count).format("%,d".format(count), size),
             i18nString("app.name"),
             JOptionPane.YES_NO_OPTION,
-            if (toTrash) JOptionPane.QUESTION_MESSAGE else JOptionPane.WARNING_MESSAGE
+            if (toTrash) JOptionPane.QUESTION_MESSAGE else JOptionPane.WARNING_MESSAGE,
         )
 
-        if (choice != JOptionPane.YES_OPTION)
+        if (choice != JOptionPane.YES_OPTION) {
             return
+        }
 
         val root = currentDirectory.toPath()
 
@@ -933,7 +1024,7 @@ class FlatLightUI : JFrame() {
                 setBusy(false)
                 showResult(result)
                 scan()
-            }
+            },
         ).also { it.execute() }
     }
 
@@ -943,13 +1034,20 @@ class FlatLightUI : JFrame() {
     private fun setBusy(busy: Boolean) {
         (actionCard.layout as CardLayout).show(actionCard, if (busy) "running" else "idle") // NON-NLS
         listOf<JComponent>(
-            directoryField, browseButton, profileBox, openProfilesButton, reloadProfilesButton,
-            recursionToggleButton, table, previewTable
+            directoryField,
+            browseButton,
+            profileBox,
+            openProfilesButton,
+            reloadProfilesButton,
+            recursionToggleButton,
+            table,
+            previewTable,
         ).plus(themeButtons).forEach { it.isEnabled = !busy }
     }
 
     private fun showResult(result: DeletionJob.Result) {
-        val parts = mutableListOf(i18nCount(if (result.toTrash) "result.trash" else "result.deleted", result.removed).format(result.removed))
+        val parts =
+            mutableListOf(i18nCount(if (result.toTrash) "result.trash" else "result.deleted", result.removed).format(result.removed))
         if (result.failed > 0) parts += i18nCount("result.failed", result.failed).format(result.failed)
         if (result.stopped) parts += i18nString("result.stopped")
 
@@ -966,10 +1064,11 @@ class FlatLightUI : JFrame() {
 
         if (result == JFileChooser.APPROVE_OPTION) {
             if (fileChooser.selectedFile != currentDirectory) {
-                if (!(fileChooser.selectedFile.isDirectory))
+                if (!(fileChooser.selectedFile.isDirectory)) {
                     UIManager.getLookAndFeel().provideErrorFeedback(directoryField)
-                else
+                } else {
                     updateDirectory(fileChooser.selectedFile)
+                }
             }
         }
     }
@@ -997,7 +1096,6 @@ class FlatLightUI : JFrame() {
         }
     }
 
-
     companion object {
 
         @Suppress("HardCodedStringLiteral")
@@ -1014,7 +1112,6 @@ class FlatLightUI : JFrame() {
                     val url = ApplicationContext::class.java.classLoader.getResource("org/mth/font/$it.ttf")
                     FontUtils.installFont(url)
                 }
-
             }
         }
     }

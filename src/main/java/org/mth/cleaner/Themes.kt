@@ -36,7 +36,10 @@ import java.util.concurrent.TimeUnit
  * The theme chosen by the user, saved in the preferences
  */
 enum class ThemeChoice(val id: String) {
-    SYSTEM("system"), LIGHT("light"), DARK("dark"); // NON-NLS
+    SYSTEM("system"), // NON-NLS
+    LIGHT("light"), // NON-NLS
+    DARK("dark"), // NON-NLS
+    ;
 
     companion object {
         @JvmStatic
@@ -80,7 +83,7 @@ object Themes {
 
             SystemInfo.isLinux ->
                 run("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")?.contains("dark") == true ||
-                        run("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme")?.contains("dark", ignoreCase = true) == true
+                    run("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme")?.contains("dark", ignoreCase = true) == true
 
             else -> false
         }

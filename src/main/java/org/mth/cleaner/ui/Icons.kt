@@ -45,8 +45,7 @@ object Icons {
     private const val FOLDER = "org/mth/cleaner/icons/" // NON-NLS
 
     /** The icon [name], painted with the colour [colorKey] of the look and feel, e.g. `primaryColor` */
-    fun get(name: String, size: Int, colorKey: String): FlatSVGIcon =
-        get(name, size) { UIManager.getColor(colorKey) ?: Color.GRAY }
+    fun get(name: String, size: Int, colorKey: String): FlatSVGIcon = get(name, size) { UIManager.getColor(colorKey) ?: Color.GRAY }
 
     /** The icon [name], painted with [color] */
     fun get(name: String, size: Int, color: Color): FlatSVGIcon = get(name, size) { color }
@@ -79,7 +78,8 @@ object Icons {
         }
     }
 
-    private fun get(name: String, size: Int, color: () -> Color) = FlatSVGIcon("$FOLDER$name.svg", size, size).apply { // NON-NLS
+    private fun get(name: String, size: Int, color: () -> Color) = FlatSVGIcon("$FOLDER$name.svg", size, size).apply {
+        // NON-NLS
         colorFilter = FlatSVGIcon.ColorFilter { color() }
     }
 }

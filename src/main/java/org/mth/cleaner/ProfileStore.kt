@@ -25,6 +25,7 @@
 
 package org.mth.cleaner
 
+import org.tinylog.Logger
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
@@ -32,7 +33,6 @@ import java.nio.file.Path
 import java.util.Locale
 import java.util.Properties
 import kotlin.io.path.nameWithoutExtension
-import org.tinylog.Logger
 
 /**
  * Cleaning profiles, read from the `.properties` files of [folder], one profile per file:
@@ -114,9 +114,10 @@ object ProfileStore {
 
         index.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { name ->
             val target = folder.resolve("$name.properties")
-            if (Files.notExists(target))
+            if (Files.notExists(target)) {
                 javaClass.getResourceAsStream("$RESOURCES$name.properties")?.use { Files.copy(it, target) }
                     ?: Logger.warn { "Built-in profile not found: $name" }
+            }
         }
     }
 
@@ -147,13 +148,15 @@ object ProfileStore {
         val rules = patterns.map { pattern ->
             val exact = !pattern.startsWith("*")
             val suffix = pattern.removePrefix("*")
-            if (suffix.isEmpty() || suffix.any { it in "*?/\\" })
+            if (suffix.isEmpty() || suffix.any { it in "*?/\\" }) {
                 throw ProfileException(message("pattern", pattern))
-            if (exact)
+            }
+            if (exact) {
                 Rule(suffix.lowercase(), exact = true, label = suffix)
-            else {
-                if (source != null && suffix.equals(".$source", ignoreCase = true))
+            } else {
+                if (source != null && suffix.equals(".$source", ignoreCase = true)) {
                     throw ProfileException(message("matchesSource", pattern))
+                }
                 Rule(suffix.lowercase(), source)
             }
         }.distinctBy { it.exact to it.suffix }

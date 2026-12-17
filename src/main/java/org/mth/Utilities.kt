@@ -33,41 +33,41 @@ import java.nio.file.Path
 import javax.swing.SwingUtilities
 import kotlin.io.path.Path
 
-
-fun File.extension() = if (this.isDirectory) ""
-else this.name.substring(this.name.lastIndexOf('.') + 1).lowercase()
+fun File.extension() = if (this.isDirectory) {
+    ""
+} else {
+    this.name.substring(this.name.lastIndexOf('.') + 1).lowercase()
+}
 
 /**
  * Shortcut for [SwingUtilities.invokeLater]
  */
 fun execute(runnable: Runnable) {
-    if (SwingUtilities.isEventDispatchThread())
+    if (SwingUtilities.isEventDispatchThread()) {
         runnable.run()
-    else
+    } else {
         SwingUtilities.invokeLater { runnable.run() }
+    }
 }
-
 
 @Suppress("HardCodedStringLiteral", "KotlinConstantConditions")
 fun Long.getFormattedSize(): String {
-    if (this < 1024)
+    if (this < 1024) {
         return org.mth.cleaner.ApplicationContext.i18nString("size.bytes").format(this)
+    }
 
     var size = this / 1024.0
     for (unit in arrayOf("KB", "MB", "GB")) {
-        if (size < 1024 || unit == "GB")
+        if (size < 1024 || unit == "GB") {
             return if (size < 10) "%.1f %s".format(size, unit) else "%.0f %s".format(size, unit)
+        }
         size /= 1024
     }
     return org.mth.cleaner.ApplicationContext.i18nString("size.bytes").format(this)
 }
 
 @Suppress("HardCodedStringLiteral")
-fun createRandomFiles(
-    n: Int = 10,
-    dir: Path = Path(System.getProperty("user.dir"), "file_test"),
-    subfolderCount: Int = 1,
-) {
+fun createRandomFiles(n: Int = 10, dir: Path = Path(System.getProperty("user.dir"), "file_test"), subfolderCount: Int = 1) {
     val extensions = listOf("fd", "ggdf", "j9", "ppo")
     var subfolders = Array<Path>(subfolderCount) { dir.resolve("subfolder_$it") }
 
@@ -83,7 +83,6 @@ fun createRandomFiles(
         try {
             Files.createFile(dir.resolve("file_${System.currentTimeMillis()}." + extensions.random()))
         } catch (_: FileAlreadyExistsException) {
-
         }
     }
 
@@ -92,7 +91,6 @@ fun createRandomFiles(
             try {
                 Files.createFile(it.resolve("file_${System.currentTimeMillis()}." + extensions.random()))
             } catch (_: FileAlreadyExistsException) {
-
             }
         }
     }
