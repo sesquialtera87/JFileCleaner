@@ -117,10 +117,10 @@ class HistoryPanel : Drawer.Scene() {
         override fun getColumnName(column: Int): String = columns[column].uppercase()
 
         override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
-            0 -> java.lang.Long::class.java
-            3 -> java.lang.Integer::class.java
-            4 -> java.lang.Long::class.java
-            5 -> java.lang.Boolean::class.java
+            0 -> Long::class.javaObjectType
+            3 -> Int::class.javaObjectType
+            4 -> Long::class.javaObjectType
+            5 -> Boolean::class.javaObjectType
             else -> String::class.java
         }
 
@@ -154,7 +154,7 @@ class HistoryPanel : Drawer.Scene() {
 
         override fun getColumnName(column: Int): String = columns[column].uppercase()
 
-        override fun getColumnClass(columnIndex: Int): Class<*> = if (columnIndex == 0) String::class.java else java.lang.Long::class.java
+        override fun getColumnClass(columnIndex: Int): Class<*> = if (columnIndex == 0) String::class.java else Long::class.javaObjectType
 
         override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
             val s = session!!

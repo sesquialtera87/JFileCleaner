@@ -101,10 +101,10 @@ internal class RuleTableModel : AbstractTableModel() {
     override fun getColumnCount(): Int = 5
 
     override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
-        0 -> java.lang.Boolean::class.java
+        0 -> Boolean::class.javaObjectType
         1 -> Rule::class.java
-        2 -> java.lang.Integer::class.java
-        else -> java.lang.Long::class.java
+        2 -> Int::class.javaObjectType
+        else -> Long::class.javaObjectType
     }
 
     override fun getValueAt(rowIndex: Int, columnIndex: Int): Any = when (columnIndex) {
@@ -140,9 +140,9 @@ internal class PreviewTableModel(private val rules: RuleTableModel) : AbstractTa
     override fun getColumnName(column: Int): String = columns[column].uppercase()
 
     override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
-        0 -> java.lang.Boolean::class.java
+        0 -> Boolean::class.javaObjectType
         1 -> String::class.java
-        else -> java.lang.Long::class.java
+        else -> Long::class.javaObjectType
     }
 
     override fun isCellEditable(rowIndex: Int, columnIndex: Int) = columnIndex == 0

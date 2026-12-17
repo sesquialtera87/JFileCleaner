@@ -5,6 +5,12 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>org.mth</groupId>
+    <name>Residue</name>
+    <description>Clears away the leftovers of your tools: auxiliary, temporary and generated files</description>
+    <inceptionYear>2025</inceptionYear>
+    <organization>
+        <name>Mattia Marelli</name>
+    </organization>
     <developers>
         <developer>
             <name>Mattia Marelli</name>
@@ -75,6 +81,9 @@
     </dependencies>
 
     <build>
+        <!-- the Kotlin plugin and ktlint take the sources from here -->
+        <testSourceDirectory>src/test/kotlin</testSourceDirectory>
+
         <resources>
             <!-- application.properties takes app.version from the project version -->
             <resource>
@@ -114,11 +123,6 @@
                         <goals>
                             <goal>compile</goal>
                         </goals>
-                        <configuration>
-                            <sourceDirs>
-                                <source>src/main/java</source>
-                            </sourceDirs>
-                        </configuration>
                     </execution>
                     <execution>
                         <id>test-compile</id>
@@ -126,11 +130,6 @@
                         <goals>
                             <goal>test-compile</goal>
                         </goals>
-                        <configuration>
-                            <sourceDirs>
-                                <source>src/test/kotlin</source>
-                            </sourceDirs>
-                        </configuration>
                     </execution>
                 </executions>
                 <configuration>
