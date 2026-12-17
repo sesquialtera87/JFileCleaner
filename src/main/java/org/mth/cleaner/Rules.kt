@@ -37,14 +37,28 @@ import kotlin.io.path.extension
 import kotlin.io.path.name
 
 /**
- * Selects the files whose name ends with [suffix] (case-insensitive), or, if [exact], the files named [suffix].
+ * Selects the files whose name starts with [prefix] and ends with [suffix], with at least one character between them,
+ * or, if [exact], the files named [suffix]. Names are compared in lower case: [prefix] and [suffix] are lower case.
  *
  * If [source] is given, a file `X<suffix>` matches only when `X.<source>` exists in the same folder:
- * e.g. `main.aux` is removed only if `main.tex` is there. It never applies to exact names.
+ * e.g. `main.aux` is removed only if `main.tex` is there. It applies only to rules without [prefix].
  *
- * [label] is what the user sees: the pattern as written, without the `*`.
+ * [label] is what the user sees: the pattern as written, without the `*` when it is only a suffix.
  */
-data class Rule(val suffix: String, val source: String? = null, val exact: Boolean = false, val label: String = suffix)
+data class Rule(
+    val suffix: String,
+    val source: String? = null,
+    val exact: Boolean = false,
+    val label: String = suffix,
+    val prefix: String = "",
+) {
+    /** Whether a file named [lowerName], in lower case, is selected; the [source] condition is not checked */
+    fun matches(lowerName: String): Boolean = if (exact) {
+        lowerName == suffix
+    } else {
+        lowerName.length > prefix.length + suffix.length && lowerName.startsWith(prefix) && lowerName.endsWith(suffix)
+    }
+}
 
 /**
  * A file selected by a rule, with its size at scan time
@@ -85,21 +99,22 @@ object AllExtensions : Profile {
 }
 
 /**
- * A fixed set of rules; an exact name wins over a suffix, and when more suffixes match, the longest wins
+ * A fixed set of rules; an exact name wins over a pattern, and when more patterns match, the longest one
+ * (prefix plus suffix) wins
  */
 class RuleProfile(override val id: String, override val name: String, rules: List<Rule>, override val preselect: Boolean = true) :
     Profile {
 
-    val rules = rules.sortedByDescending { it.suffix.length }
+    val rules = rules.sortedByDescending { it.prefix.length + it.suffix.length }
 
     private val exactNames = rules.filter { it.exact }.associateBy { it.suffix }
-    private val suffixes = this.rules.filterNot { it.exact }
+    private val patterns = this.rules.filterNot { it.exact }
 
     override fun match(file: Path): Rule? {
         val name = file.name
         val lower = name.lowercase()
         exactNames[lower]?.let { return it }
-        val rule = suffixes.firstOrNull { lower.endsWith(it.suffix) && lower.length > it.suffix.length } ?: return null
+        val rule = patterns.firstOrNull { it.matches(lower) } ?: return null
 
         if (rule.source != null) {
             val stem = name.substring(0, name.length - rule.suffix.length)

@@ -90,7 +90,7 @@ class CleanerPanel(owner: JFrame, private val recentFolders: FolderHistory) : Dr
     private val headerCheckBox = HeaderCheckBoxRenderer(ruleModel)
 
     /** System icon of each rule, taken from its first file */
-    private val iconCache = mutableMapOf<String, Icon>()
+    private val iconCache = mutableMapOf<Rule, Icon>()
 
     private var currentDirectory = File(System.getProperty("user.home"))
 
@@ -483,9 +483,9 @@ class CleanerPanel(owner: JFrame, private val recentFolders: FolderHistory) : Dr
 
     private fun showScanResult(directory: File, profile: Profile, result: List<RuleMatch>) {
         result.forEach { match ->
-            if (match.rule.suffix !in iconCache) {
+            if (match.rule !in iconCache) {
                 match.files.firstOrNull()?.let { entry ->
-                    FileSystemView.getFileSystemView().getSystemIcon(entry.path.toFile(), 18, 18)?.let { iconCache[match.rule.suffix] = it }
+                    FileSystemView.getFileSystemView().getSystemIcon(entry.path.toFile(), 18, 18)?.let { iconCache[match.rule] = it }
                 }
             }
         }

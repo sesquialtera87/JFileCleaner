@@ -74,9 +74,9 @@ internal class HeaderCheckBoxRenderer(private val model: RuleTableModel) : Table
 }
 
 /**
- * The pattern of a rule, with the system icon of its file type taken from [icons] (by suffix)
+ * The pattern of a rule, with the system icon of its file type taken from [icons]
  */
-internal class ExtensionRenderer(private val icons: Map<String, Icon>) : DefaultTableCellRenderer() {
+internal class ExtensionRenderer(private val icons: Map<Rule, Icon>) : DefaultTableCellRenderer() {
     override fun getTableCellRendererComponent(
         table: JTable,
         value: Any?,
@@ -89,7 +89,7 @@ internal class ExtensionRenderer(private val icons: Map<String, Icon>) : Default
         super.getTableCellRendererComponent(table, rule.label, isSelected, false, row, column)
         border = EmptyBorder(0, 4, 0, 0)
         iconTextGap = 10
-        icon = icons[rule.suffix]
+        icon = icons[rule]
         toolTipText = rule.source?.let { i18nString("rule.requiresSource").format(it) }
         font = uiFont("semibold.font")
         if (!isSelected) foreground = uiColor("grayForeground")

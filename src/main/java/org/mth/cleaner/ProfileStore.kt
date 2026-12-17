@@ -44,10 +44,11 @@ import kotlin.io.path.nameWithoutExtension
  * patterns=*.aux, *.log, *.synctex.gz
  * ```
  *
- * - `patterns` (required): comma separated, each one `*` followed by a suffix, e.g. `*.aux` or `*-blx.bib`,
+ * - `patterns` (required): comma separated, each one a file name with at most one `*` standing for any text:
+ *   a suffix, e.g. `*.aux` or `*-blx.bib`, a prefix, e.g. `~$*`, both, e.g. `.~lock.*#`,
  *   or a whole file name, e.g. `Thumbs.db`
  * - `source` (optional): extension of the file that must exist next to a match, with the same base name;
- *   it does not apply to whole file names
+ *   it applies only to the suffix patterns, those starting with `*`
  * - `name` (optional, default: the file name), also translated as `name_<language>`, e.g. `name_it`
  * - `preselect` (optional, default `true`)
  *
@@ -145,26 +146,35 @@ object ProfileStore {
         val patterns = properties.getProperty("patterns")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         if (patterns.isEmpty()) throw ProfileException(message("noPatterns"))
 
-        val rules = patterns.map { pattern ->
-            val exact = !pattern.startsWith("*")
-            val suffix = pattern.removePrefix("*")
-            if (suffix.isEmpty() || suffix.any { it in "*?/\\" }) {
-                throw ProfileException(message("pattern", pattern))
-            }
-            if (exact) {
-                Rule(suffix.lowercase(), exact = true, label = suffix)
-            } else {
-                if (source != null && suffix.equals(".$source", ignoreCase = true)) {
-                    throw ProfileException(message("matchesSource", pattern))
-                }
-                Rule(suffix.lowercase(), source)
-            }
-        }.distinctBy { it.exact to it.suffix }
+        val rules = patterns.map { pattern -> parsePattern(pattern, source) }
+            .distinctBy { Triple(it.exact, it.prefix, it.suffix) }
 
         // a translated name, e.g. name_it, wins over the plain one
         val name = sequenceOf("name_${Locale.getDefault().language}", "name")
             .mapNotNull { properties.getProperty(it)?.trim()?.ifEmpty { null } }
             .firstOrNull() ?: id
         return RuleProfile(id, name, rules, preselect)
+    }
+
+    /** A rule from a pattern with at most one `*`: a whole name, a suffix (`*.aux`), a prefix (`~$*`) or both (`.~lock.*#`) */
+    private fun parsePattern(pattern: String, source: String?): Rule {
+        if (pattern == "*" || pattern.count { it == '*' } > 1 || pattern.any { it in "?/\\" }) {
+            throw ProfileException(message("pattern", pattern))
+        }
+
+        val star = pattern.indexOf('*')
+        return when {
+            star < 0 -> Rule(pattern.lowercase(), exact = true, label = pattern)
+
+            star == 0 -> {
+                val suffix = pattern.substring(1)
+                if (source != null && suffix.equals(".$source", ignoreCase = true)) {
+                    throw ProfileException(message("matchesSource", pattern))
+                }
+                Rule(suffix.lowercase(), source)
+            }
+
+            else -> Rule(pattern.substring(star + 1).lowercase(), label = pattern, prefix = pattern.substring(0, star).lowercase())
+        }
     }
 }
