@@ -37,6 +37,7 @@ import java.awt.event.WindowEvent
 import java.nio.file.Path
 import java.util.ResourceBundle
 import javax.swing.JFrame
+import javax.swing.SwingUtilities
 
 /**
  * Entry point and application-wide state: user folder, settings and the main window
@@ -112,12 +113,15 @@ object ApplicationContext {
     @JvmStatic
     fun main(args: Array<String>) {
         settings = Settings.load(SETTINGS_FILE)
-
         installFonts()
-        FlatLaf.registerCustomDefaultsSource("org.mth.cleaner") // NON-NLS
-        Themes.install(settings.theme)
-
         ProfileStore.reload()
-        openFrame(null)
+
+        // Swing only on the event dispatch thread: on Windows FlatLaf updates the components there
+        // while the first window opens, and a window built on the main thread can be caught half updated
+        SwingUtilities.invokeLater {
+            FlatLaf.registerCustomDefaultsSource("org.mth.cleaner") // NON-NLS
+            Themes.install(settings.theme)
+            openFrame(null)
+        }
     }
 }
