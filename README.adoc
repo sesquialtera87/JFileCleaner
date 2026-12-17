@@ -137,7 +137,8 @@ and icons from https://tabler.io/icons[Tabler Icons]. It is built with Maven:
 * `mvn package` compiles the application;
 * `mvn -P dist package` also writes `target/residue.jar`, with all the dependencies, and `target/residue.exe`,
   a https://launch4j.sourceforge.net/[launch4j] wrapper around it with the application icon;
-* `mvn verify` checks the code style with ktlint, and `mvn ktlint:format` fixes it.
+* `mvn test` runs the tests of the profiles, of the file matching and of the preferences;
+* `mvn verify` also checks the code style with ktlint, and `mvn ktlint:format` fixes it.
 
 The version is the `<version>` of `pom.xml`: Maven copies it into `application.properties` and the executable.
 

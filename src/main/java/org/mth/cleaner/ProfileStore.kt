@@ -122,12 +122,14 @@ object ProfileStore {
         }
     }
 
-    private class ProfileException(message: String) : Exception(message)
+    /** A profile file that cannot be used, with the reason in the user language */
+    internal class ProfileException(message: String) : Exception(message)
 
     private fun message(key: String, vararg args: Any): String = ApplicationContext.i18nString("profile.error.$key").format(*args)
 
+    /** Reads a profile file, named `<id>.properties`; throws [ProfileException] when it cannot be used */
     @Suppress("HardCodedStringLiteral")
-    private fun parse(file: Path): RuleProfile {
+    internal fun parse(file: Path): RuleProfile {
         val properties = Properties()
         Files.newBufferedReader(file, UTF_8).use { properties.load(it) }
 
